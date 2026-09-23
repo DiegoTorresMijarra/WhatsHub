@@ -1,8 +1,10 @@
 # WhatsHub — Plan de desarrollo incremental
 
-App Android escrita en .NET que sube cada día la copia de seguridad **local** de WhatsApp a un repositorio **privado** de GitHub, para no depender de Google Drive.
+App Android escrita en .NET que sube cada día la copia de seguridad **local** de WhatsApp (chats + multimedia) a un almacenamiento en la nube **compatible con S3** (Cloudflare R2, Backblaze B2, MinIO propio…), para no depender de Google Drive.
 
 Este documento está pensado para repartirse entre agentes: cada fase tiene objetivo, alcance, contratos, criterios de aceptación y un *prompt* sugerido. Las fases marcadas con 🔀 pueden ejecutarse en paralelo si ya existen los contratos de la fase 1.
+
+> **Cambio respecto a la v1:** se descarta GitHub como destino. La copia supera los 3 GB; en GitHub habría que trocearla en partes de < 2 GiB y subir varios GB cada día a un servicio que no es de backup (sus condiciones permiten actuar ante un uso excesivo de almacenamiento). Técnicamente se podría, pero no merece la pena. La v2 cambia dos cosas: **destino S3-compatible** y **sincronización incremental**, para no volver a subir 3 GB cada día.
 
 ---
 
@@ -12,23 +14,35 @@ Este documento está pensado para repartirse entre agentes: cada fase tiene obje
 |---|---|---|
 | Stack | **.NET 10 (LTS) + .NET MAUI**, target `net10.0-android` | .NET "principalmente" y una UI mínima de 3–4 pantallas. MAUI da UI + `SecureStorage` + `Preferences` sin escribir Java/Kotlin. |
 | Lógica | Librería `WhatsHub.Core` (`net10.0`, sin dependencias de Android) | Se prueba en Linux/CI sin emulador; los agentes pueden trabajar sin dispositivo. |
-| Dónde está la copia | `/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Databases/` (`msgstore.db.crypt14/15` + históricos `msgstore-AAAA-MM-DD.1.db.cryptNN`). WhatsApp Business: `com.whatsapp.w4b`. | Desde Android 11, WhatsApp escribe en `Android/media`, que **sí** es accesible (al contrario que `Android/data`). |
-| Acceso a la carpeta | **SAF** (`ACTION_OPEN_DOCUMENT_TREE`) con permiso persistente, precargando la ruta de WhatsApp como sugerencia. Plan B: `MANAGE_EXTERNAL_STORAGE` (válido porque no se publica en Play Store). | La app no puede "pillar" la carpeta sola sin permiso del usuario; SAF lo pide una vez y lo recuerda. |
-| Programación diaria | **WorkManager** (`Xamarin.AndroidX.Work.Runtime`) con trabajo periódico de 24 h, retraso inicial calculado a la hora objetivo (p. ej. 04:00), restricciones de red y worker en **primer plano** (`foregroundServiceType="dataSync"`). | WhatsApp hace la copia local ~02:00. WorkManager sobrevive a reinicios y Doze. No es exacto al minuto, pero para esto da igual. Se pide excluir la app de la optimización de batería. |
-| Destino en GitHub | **Releases + assets** (una release por día, tag `backup-AAAA-MM-DD`), **no commits**. | Assets de hasta **2 GiB** cada uno, subida en *streaming* binario (sin base64 ni cargar el fichero en memoria), no engordan el historial git y la retención es tan fácil como borrar releases viejas. Con commits: límite de 100 MB por fichero y el repo crece sin control. |
-| Credenciales | **Fine-grained PAT** limitado a **un solo repo privado**, permiso `Contents: Read and write` (suficiente para releases). Guardado con `SecureStorage` (Android Keystore). | Mínimo privilegio; si se filtra, sólo expone ese repo. |
-| Extensibilidad | Interfaz `IBackupDestination` | Más adelante: S3 / MinIO / WebDAV sin tocar el resto. |
+| Qué se copia | `WhatsApp/Databases/` (chats, `msgstore*.db.crypt14/15`), `WhatsApp/Backups/` (ajustes, stickers) y, opcionalmente, `WhatsApp/Media/` (fotos, vídeos, audios, documentos). Todo cuelga de `/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/` (Business: `com.whatsapp.w4b`). | El grueso de los 3 GB suele ser `Media/`, y eso cambia poco de un día a otro. |
+| **Estrategia** | **Incremental por fichero.** La multimedia se sube una sola vez (sus ficheros no cambian); cada día solo van los ficheros nuevos o modificados. De la base de datos de chats se guarda una **instantánea diaria** con retención de N días. | La primera subida es de ~3 GB; después, solo el delta diario (normalmente decenas o cientos de MB). |
+| **Destino** | **Almacenamiento de objetos S3-compatible** detrás de `IBackupDestination`. Opciones gratuitas: **Cloudflare R2** (~10 GB gratis, sin coste de descarga) o **Backblaze B2** (~10 GB gratis). Si te quedas corto: **MinIO** en un PC/NAS de casa, sin límite. | Una sola implementación sirve para todos. Es lo que querías ("S3 o MinIO") dentro de una capa gratuita. *Comprueba las condiciones actuales en la Fase 0.* |
+| Ficheros grandes | **Subida multipart S3** (partes de 32–64 MB) **reanudable**: el `UploadId` y las partes completadas se guardan en local, y si Android mata el trabajo se continúa donde se quedó. | En el móvil, subir 3 GB de una vez sin poder reanudar es frágil. |
+| Acceso a la carpeta | **SAF** (`ACTION_OPEN_DOCUMENT_TREE`) sobre `Android/media/com.whatsapp/WhatsApp`, con permiso persistente. Plan B: `MANAGE_EXTERNAL_STORAGE` (válido porque no se publica en Play Store). | La app no puede leer la carpeta sin que el usuario lo autorice; SAF lo pide una vez y lo recuerda. |
+| Programación diaria | **WorkManager** (`Xamarin.AndroidX.Work.Runtime`): trabajo periódico de 24 h con retraso inicial hasta la hora objetivo (p. ej. 04:00), restricciones (Wi-Fi y, por defecto, cargando) y worker en **primer plano** (`foregroundServiceType="dataSync"`). | WhatsApp hace la copia local sobre las 02:00. WorkManager sobrevive a reinicios y al modo Doze; el primer plano permite trabajos largos. |
+| Credenciales | *Access key* + *secret* del bucket, **limitadas a un solo bucket** (token de R2 con permiso *Object Read & Write* en ese bucket, o *application key* de B2 restringida a ese bucket). Se guardan en `SecureStorage` (Android Keystore). | Mínimo privilegio: si se filtran, solo exponen ese bucket. |
+| Librería S3 | **`AWSSDK.S3`** con `ServiceURL` personalizada y `ForcePathStyle` (funciona con R2, B2 y MinIO). | Madura, soporta multipart a bajo nivel. Si el APK queda demasiado grande con el *trimming*, se valora `Minio` .NET SDK. |
 
-### Riesgos y avisos (léelos antes de empezar)
+### Presupuesto de espacio (con ~10 GB gratis)
 
-1. **Cifrado de la copia.**
-   - `crypt14`: la clave vive en `/data/data/com.whatsapp/files/key` (sin root no se lee); WhatsApp la recupera de sus servidores al restaurar con el mismo número. Funciona, pero dependes de WhatsApp.
-   - **Recomendado:** activar *copia cifrada de extremo a extremo* con **clave de 64 dígitos** (genera `crypt15`). Guarda esa clave en tu gestor de contraseñas: sin ella la copia no sirve, y con ella la copia es inútil para cualquiera que acceda al repo.
-2. **GitHub no es un servicio de backup.** Las condiciones de uso permiten a GitHub actuar ante un uso excesivo de almacenamiento/ancho de banda. Para una prueba de concepto personal con retención (p. ej. 7–30 copias) es razonable; no guardes cientos de GB. Por eso existe `IBackupDestination`.
-3. **Multimedia.** Sólo se sube la base de datos de chats (decenas–cientos de MB). Fotos/vídeos (`Media/`) pueden ser muchos GB: queda como fase opcional, con troceado a 2 GiB.
-4. **Fabricantes agresivos con la batería** (Xiaomi, Huawei, Samsung…) pueden matar trabajos en segundo plano. Hay que pedir la exención y documentar los ajustes manuales.
-5. **Instalación por *sideload*** (APK firmado desde GitHub Actions). No se contempla Play Store (política de `MANAGE_EXTERNAL_STORAGE` y de acceso a datos de terceros).
-6. **Los agentes no tienen móvil.** Todo lo verificable sin dispositivo va en `Core` + CLI de escritorio. Las fases Android tienen una lista de pruebas manuales que haces tú.
+```
+Media (una vez, crece despacio)        ~2,5 GB   ← estimación; confírmala en la Fase 0
+Instantáneas de chats  N × tamaño DB   p. ej. 7 × 300 MB ≈ 2,1 GB
+Backups/ + manifiesto                  < 50 MB
+----------------------------------------------------
+Total                                  ~4,7 GB   → cabe; la app muestra el uso y avisa al 80 %
+```
+
+Si `msgstore.db.cryptNN` fuera enorme (> 1 GB), se baja N (p. ej. 3) o se pasa a MinIO propio.
+
+### Riesgos y avisos
+
+1. **Cifrado.** La base de datos ya va cifrada por WhatsApp. **Recomendado:** activar la *copia cifrada de extremo a extremo* con **clave de 64 dígitos** (genera `crypt15`) y guardarla en tu gestor de contraseñas. **La multimedia NO va cifrada** en el disco: se sube tal cual, así que el bucket debe ser privado. Si esto te preocupa, la Fase 9 incluye cifrado propio (AES-GCM) antes de subir.
+2. **Primera subida de ~3 GB.** Por Wi-Fi y con el móvil cargando puede tardar entre 30 min y varias horas. Para eso se usa la subida reanudable. Alternativa: hacer la primera carga desde el PC con la CLI, copiando antes la carpeta por USB.
+3. **Ficheros borrados en el móvil.** Por defecto **no** se borran de la nube (así, si WhatsApp o tú borráis algo, sigue estando en la copia). Tendrás una opción "espejo" con periodo de gracia.
+4. **Fabricantes agresivos con la batería** (Xiaomi, Huawei, Samsung…) pueden matar trabajos en segundo plano. Hay que pedir la exención de optimización de batería y documentar los ajustes manuales.
+5. **Instalación por *sideload*** (APK firmado desde GitHub Actions). No se contempla Play Store.
+6. **Los agentes no tienen móvil.** Todo lo que se puede verificar sin dispositivo va en `Core` + CLI de escritorio, probado contra un **MinIO en Docker**. Las fases Android tienen una lista de pruebas manuales que haces tú.
 
 ---
 
@@ -38,70 +52,98 @@ Este documento está pensado para repartirse entre agentes: cada fase tiene obje
 WhatsHub.sln
 ├─ src/
 │  ├─ WhatsHub.Core/            net10.0 — lógica pura, sin Android
-│  │  ├─ Backups/               localizar y seleccionar la copia (IBackupSource, BackupFile, BackupSelector)
-│  │  ├─ Destinations/          IBackupDestination + GitHubReleasesDestination
-│  │  ├─ Sync/                  BackupJob (orquesta: detectar → deduplicar → subir → retención → registrar)
-│  │  ├─ History/               IBackupHistory (registro de ejecuciones)
-│  │  └─ Settings/              AppSettings (modelo) + ISettingsStore / ISecretStore
-│  ├─ WhatsHub.Cli/             net10.0 — consola para probar Core desde PC (subir un fichero, listar, podar)
+│  │  ├─ Sources/               IBackupSource, SourceEntry, FileSystemBackupSource
+│  │  ├─ Planning/              SyncPlanner (qué subir), filtros por categoría, BackupSelector (instantánea de chats)
+│  │  ├─ Manifest/              Manifest (estado remoto), ManifestStore
+│  │  ├─ Destinations/          IBackupDestination + S3Destination (multipart reanudable)
+│  │  ├─ Sync/                  SyncJob (orquesta todo), UploadStateStore (reanudación)
+│  │  ├─ History/               IBackupHistory
+│  │  └─ Settings/              AppSettings + ISettingsStore / ISecretStore
+│  ├─ WhatsHub.Cli/             net10.0 — consola para probar Core desde el PC (y hacer la primera subida)
 │  └─ WhatsHub.App/             net10.0-android (MAUI)
-│     ├─ Platforms/Android/     SafBackupSource, BackupWorker, scheduler, notificaciones, permisos
-│     ├─ Services/              implementaciones MAUI de ISettingsStore / ISecretStore / IBackupHistory
-│     └─ Pages/                Estado, Configuración, Historial
+│     ├─ Platforms/Android/     SafBackupSource, SyncWorker, scheduler, notificaciones, permisos
+│     ├─ Services/              implementaciones MAUI de los stores
+│     └─ Pages/                 Estado, Configuración, Historial
 └─ tests/
-   └─ WhatsHub.Core.Tests/      xUnit
+   ├─ WhatsHub.Core.Tests/      xUnit (unitarios)
+   └─ WhatsHub.Integration.Tests/  xUnit contra MinIO (Testcontainers o docker compose en CI)
 ```
 
-Flujo diario:
+### Organización en el bucket
 
 ```
-WorkManager (≈04:00, con red) → BackupWorker (foreground)
-  → BackupJob.RunAsync()
-     1. IBackupSource.ListAsync()          → ficheros msgstore*.crypt*
-     2. BackupSelector.PickLatest()        → el más reciente (por fecha en nombre / lastModified)
-     3. ¿SHA-256 == último subido?         → sí: registrar "sin cambios" y salir
-     4. IBackupDestination.UploadAsync()   → release backup-AAAA-MM-DD + asset (streaming)
-     5. IBackupDestination.PruneAsync(N)   → borra releases más antiguas que N
-     6. IBackupHistory.AddAsync(resultado) → notificación de éxito/error
+<bucket>/
+├─ manifest.json                         ← estado de lo subido (ruta → tamaño, mtime, sha256, clave)
+├─ files/Media/WhatsApp Images/IMG-2026….jpg     ← espejo incremental (Media/, Backups/)
+├─ files/Backups/…
+└─ snapshots/2026-09-23/msgstore.db.crypt15      ← instantánea diaria de chats, retención N
 ```
 
-### Contratos (fase 1 los crea; el resto de fases los implementa)
+### Flujo diario
+
+```
+WorkManager (≈04:00, Wi-Fi, cargando) → SyncWorker (primer plano)
+  → SyncJob.RunAsync()
+     1. Reanudar subidas multipart pendientes (UploadStateStore)
+     2. IBackupSource.EnumerateAsync()           → árbol de ficheros (ruta, tamaño, mtime)
+     3. ManifestStore.LoadAsync()                → copia local; si falta, se baja del bucket
+     4. SyncPlanner.Plan(entradas, manifiesto)   → lista de subidas:
+          · Media/Backups: nuevo, o tamaño/mtime distinto
+          · Databases: el msgstore más reciente → snapshots/AAAA-MM-DD/ (si su sha256 ha cambiado)
+     5. Para cada subida (de menor a mayor tamaño, con límite de concurrencia 2):
+          hash en streaming → PutObject (< 64 MB) o multipart → actualizar el manifiesto cada X ficheros
+     6. Retención: borrar snapshots/ más antiguas que N; opción espejo para files/
+     7. Subir manifest.json; registrar BackupRun; notificación con resumen
+```
+
+### Contratos (la Fase 1 los crea; el resto de fases los implementa)
 
 ```csharp
-public sealed record BackupFile(string Name, long SizeBytes, DateTimeOffset LastModified, string Locator);
+public enum EntryCategory { Database, Media, Backups, Other }
+
+public sealed record SourceEntry(string RelativePath, long SizeBytes, DateTimeOffset LastModified,
+                                 EntryCategory Category, string Locator);
 
 public interface IBackupSource
 {
-    Task<IReadOnlyList<BackupFile>> ListAsync(CancellationToken ct);
-    Task<Stream> OpenReadAsync(BackupFile file, CancellationToken ct);
+    IAsyncEnumerable<SourceEntry> EnumerateAsync(CancellationToken ct);
+    Task<Stream> OpenReadAsync(SourceEntry entry, CancellationToken ct);
 }
 
-public sealed record UploadResult(string RemoteId, string Url, long BytesUploaded);
+public sealed record RemoteObject(string Key, long SizeBytes, DateTimeOffset LastModified);
 
 public interface IBackupDestination
 {
-    Task ValidateAsync(CancellationToken ct);                       // credenciales + acceso al repo
-    Task<bool> ExistsAsync(string backupKey, string sha256, CancellationToken ct);
-    Task<UploadResult> UploadAsync(string backupKey, BackupFile file, Stream content,
-                                   string sha256, IProgress<long>? progress, CancellationToken ct);
-    Task<int> PruneAsync(int keepLast, CancellationToken ct);
+    Task ValidateAsync(CancellationToken ct);   // credenciales, bucket existe, lectura/escritura/borrado OK
+    Task<RemoteObject?> HeadAsync(string key, CancellationToken ct);
+    Task UploadAsync(string key, Stream content, long length, IDictionary<string,string> metadata,
+                     IProgress<long>? progress, CancellationToken ct);   // decide simple/multipart y reanuda
+    IAsyncEnumerable<RemoteObject> ListAsync(string prefix, CancellationToken ct);
+    Task DeleteAsync(string key, CancellationToken ct);
+    Task<Stream> DownloadAsync(string key, CancellationToken ct);        // manifiesto y restauración
 }
+
+public sealed record ManifestEntry(string RelativePath, string Key, long SizeBytes,
+                                   DateTimeOffset LastModified, string Sha256, DateTimeOffset UploadedAt);
+public sealed record Manifest(int Version, DateTimeOffset UpdatedAt, IReadOnlyDictionary<string, ManifestEntry> Files);
 
 public interface ISecretStore   { Task<string?> GetAsync(string key); Task SetAsync(string key, string value); Task RemoveAsync(string key); }
 public interface ISettingsStore { AppSettings Load(); void Save(AppSettings settings); }
 public interface IBackupHistory { Task AddAsync(BackupRun run); Task<IReadOnlyList<BackupRun>> LatestAsync(int count); }
 
-public enum BackupRunStatus { Uploaded, Unchanged, NoBackupFound, Failed }
+public enum BackupRunStatus { Completed, PartiallyCompleted, NothingToDo, SourceUnavailable, Failed }
 public sealed record BackupRun(DateTimeOffset StartedAt, DateTimeOffset FinishedAt, BackupRunStatus Status,
-                               string? FileName, long? SizeBytes, string? Sha256, string? RemoteUrl, string? Error);
+                               int FilesUploaded, long BytesUploaded, int FilesPending, string? Error);
 
 public sealed record AppSettings(
-    string? SourceTreeUri,          // URI SAF persistida
-    string RepoOwner, string RepoName,
-    TimeOnly DailyTime,             // por defecto 04:00
-    bool WifiOnly,                  // por defecto true
-    bool RequireCharging,           // por defecto false
-    int KeepLast);                  // por defecto 14
+    string? SourceTreeUri,                 // URI SAF persistida (raíz WhatsApp/)
+    string Endpoint, string Region, string Bucket,   // p. ej. https://<account>.r2.cloudflarestorage.com, "auto"
+    bool IncludeMedia, IReadOnlySet<string> MediaFolders,   // p. ej. Images, Video, Voice Notes, Documents
+    TimeOnly DailyTime,                    // 04:00
+    bool WifiOnly, bool RequireCharging,   // true, true
+    int KeepSnapshots,                     // 7
+    bool MirrorDeletes, int MirrorGraceDays,  // false, 30
+    long QuotaBytes);                      // 10 GB → avisos de espacio
 ```
 
 ---
@@ -109,22 +151,22 @@ public sealed record AppSettings(
 ## 3. Fases
 
 Convenciones para todas las fases:
-- Rama por fase, PR pequeño, `dotnet build` + `dotnet test` en verde antes de hacer push.
-- Nada de secretos en el repo. El PAT sólo en `SecureStorage` (app) o variable de entorno `WHATSHUB_GITHUB_TOKEN` (CLI/tests de integración).
-- Logs sin tokens ni contenido de los ficheros.
+- Una rama por fase, PR pequeño, `dotnet build` + `dotnet test` en verde antes de hacer push.
+- Nada de secretos en el repo. Credenciales solo en `SecureStorage` (app) o variables de entorno `WHATSHUB_S3_*` (CLI/tests).
+- Logs sin credenciales ni contenido de ficheros. Las rutas de multimedia pueden revelar información: se registran solo como contadores o de forma abreviada.
 - Código y comentarios en inglés; documentación de usuario en español.
 
 ---
 
-### Fase 0 — Verificación en tu móvil (manual, tú) ⏱ 15 min
+### Fase 0 — Verificación y cuenta (manual, tú) ⏱ 20 min
 
-No la hace un agente; desbloquea decisiones.
-
-1. WhatsApp → Ajustes → Chats → Copia de seguridad: anota la hora, si está activada la copia E2E y si la clave es de 64 dígitos.
-2. Con un explorador de archivos, comprueba que existe `Android/media/com.whatsapp/WhatsApp/Databases/` y anota: nombres de fichero, extensión (`crypt14`/`crypt15`), tamaño del mayor.
-3. Crea un repo **privado** vacío, p. ej. `whatshub-backups`, con un README (las releases necesitan al menos un commit).
-4. Crea un **fine-grained PAT**: *Settings → Developer settings → Fine-grained tokens* → Repository access: *Only select repositories* → `whatshub-backups` → Permissions: *Contents: Read and write* (Metadata: Read se añade solo). Caducidad: la máxima que te permita y apúntala.
-5. Versión de Android y fabricante del móvil.
+1. WhatsApp → Ajustes → Chats → Copia de seguridad: hora de la copia, si la copia E2E está activa y el tipo de clave.
+2. Con un explorador de archivos, dentro de `Android/media/com.whatsapp/WhatsApp/`, apunta el **tamaño por carpeta**: `Databases/` (y el tamaño del `msgstore.db.cryptNN`), `Backups/`, `Media/` y sus subcarpetas principales. **Esto decide si cabe en 10 GB y cuántas instantáneas conservar.**
+3. Elige un proveedor y crea un **bucket privado**:
+   - **Cloudflare R2** (recomendado): R2 → crear bucket → *Manage API tokens* → token con *Object Read & Write* **solo en ese bucket**. Apunta el *Account ID*, el *Access Key ID* y el *Secret*.
+   - **Backblaze B2**: bucket privado → *Application Keys* → clave restringida a ese bucket. Apunta el endpoint S3 (`s3.<region>.backblazeb2.com`).
+   - **MinIO propio**: si tienes un PC o NAS siempre encendido.
+4. Versión de Android y fabricante del móvil.
 
 **Salida:** rellenar la tabla "Datos del dispositivo" al final de este documento.
 
@@ -132,135 +174,140 @@ No la hace un agente; desbloquea decisiones.
 
 ### Fase 1 — Esqueleto de solución y CI 🧱
 
-**Objetivo:** solución compilable con los tres proyectos, los contratos de la sección 2 y CI.
+**Objetivo:** solución compilable con los proyectos, los contratos de la sección 2 y CI.
 
-Tareas:
-- `global.json` fijando SDK .NET 10; `Directory.Build.props` con `Nullable=enable`, `TreatWarningsAsErrors=true`, `LangVersion=latest`.
-- Proyectos `WhatsHub.Core`, `WhatsHub.Cli`, `WhatsHub.Core.Tests` (xUnit) y `WhatsHub.App` (plantilla `maui`, sólo target Android, `ApplicationId=com.diegotorres.whatshub`, `SupportedOSPlatformVersion=26`).
+- `global.json` fijando el SDK .NET 10; `Directory.Build.props` con `Nullable=enable`, `TreatWarningsAsErrors=true`.
+- Proyectos `WhatsHub.Core`, `WhatsHub.Cli`, `WhatsHub.Core.Tests`, `WhatsHub.Integration.Tests` y `WhatsHub.App` (MAUI, solo Android, `ApplicationId=com.diegotorres.whatshub`, `SupportedOSPlatformVersion=26`).
 - Interfaces y records de la sección 2 (sin implementación).
+- `docker-compose.yml` con MinIO para desarrollo y tests.
 - `.github/workflows/ci.yml`:
-  - job `core`: `ubuntu-latest`, `dotnet build` + `dotnet test` de Core/Cli/Tests.
-  - job `android`: instala workload `maui-android`, `dotnet publish -f net10.0-android -c Release`, sube el APK como artefacto (firmado con debug key de momento).
-- `.gitignore` de .NET, `README.md` con cómo compilar.
+  - job `core`: build + tests unitarios.
+  - job `integration`: levanta MinIO como *service container* y ejecuta los tests de integración.
+  - job `android`: workload `maui-android`, `dotnet publish -f net10.0-android -c Release`, APK como artefacto.
 
-Aceptación: CI verde en ambos jobs; APK descargable como artefacto.
+Aceptación: los tres jobs en verde y el APK descargable.
 
-> **Prompt:** "Lee `docs/PLAN.md` (secciones 2 y Fase 1). Crea la solución .NET 10 con los proyectos, contratos y workflow de CI indicados. No implementes lógica. Verifica `dotnet build` y `dotnet test` localmente para Core/Cli/Tests."
-
----
-
-### Fase 2 — Selección de la copia en Core 🔀
-
-**Objetivo:** dado un listado de ficheros, decidir cuál subir y con qué clave.
-
-- `BackupSelector.PickLatest(IEnumerable<BackupFile>)`:
-  - acepta `msgstore.db.crypt\d+` y `msgstore-\d{4}-\d{2}-\d{2}\.\d+\.db\.crypt\d+`; ignora el resto (`wa.db`, temporales…).
-  - prioriza `msgstore.db.cryptNN` (el actual); si falta, el de fecha más reciente.
-  - rechaza ficheros modificados hace menos de X minutos (WhatsApp aún escribiendo) → configurable, por defecto 10 min.
-- `BackupKey.For(BackupFile, TimeZoneInfo)` → `backup-AAAA-MM-DD` según la fecha de `LastModified` local.
-- `Sha256Hasher.ComputeAsync(Stream, IProgress<long>?)` en streaming (buffers de 1 MiB).
-- `FileSystemBackupSource` (implementación de `IBackupSource` sobre ruta normal; la usa la CLI y los tests).
-
-Aceptación: tests unitarios de nombres válidos/ inválidos, empates, fichero "aún escribiéndose", zona horaria alrededor de medianoche, hash de un fichero de 300 MB sin superar ~10 MB de memoria.
-
-> **Prompt:** "Implementa la Fase 2 de `docs/PLAN.md` en `WhatsHub.Core` con tests xUnit. Sin dependencias de Android."
+> **Prompt:** "Lee `docs/PLAN.md` (sección 2 y Fase 1). Crea la solución .NET 10 con los proyectos, contratos, docker-compose de MinIO y workflow de CI indicados. No implementes lógica."
 
 ---
 
-### Fase 3 — Destino GitHub Releases en Core 🔀
+### Fase 2 — Origen y planificador incremental en Core 🔀
 
-**Objetivo:** `GitHubReleasesDestination : IBackupDestination` con `HttpClient` puro (sin Octokit, para controlar el streaming y el tamaño del APK).
+**Objetivo:** dado el árbol local y el manifiesto, decidir exactamente qué subir.
 
-- `ValidateAsync`: `GET /repos/{owner}/{repo}`; error claro si 401 (token), 404 (repo o permisos), o si el repo **no es privado** (negarse a subir a un repo público).
-- `ExistsAsync`: `GET /repos/{o}/{r}/releases/tags/{key}`; existe si hay un asset con el mismo nombre y el sha256 coincide (guardado en el `body` de la release o en el nombre del asset, p. ej. `msgstore.db.crypt15` + body `sha256: …`).
+- `FileSystemBackupSource`: recorre una raíz `WhatsApp/`, asigna una `EntryCategory` por la primera carpeta e ignora `.Statuses`, `.nomedia`, `*.tmp`, `Sent/` si se configura, etc.
+- `BackupSelector.PickLatestDatabase`: prioriza `msgstore.db.cryptNN`; si no, el de fecha más reciente en el nombre (`msgstore-AAAA-MM-DD.1.db.cryptNN`). Descarta ficheros modificados hace menos de 10 min (WhatsApp podría estar escribiéndolos).
+- `SyncPlanner.Plan(entries, manifest, settings)` → `SyncPlan { Uploads, SnapshotUpload?, SnapshotsToDelete, MirrorDeletes, TotalBytes }`:
+  - Media/Backups: sube si la ruta no está en el manifiesto o si difieren el tamaño o el mtime.
+  - Clave remota: `files/<ruta relativa normalizada>` (con `/`, en NFC y escapando caracteres problemáticos).
+  - Instantánea: `snapshots/<AAAA-MM-DD local>/<nombre>`; se omite si el sha256 coincide con la última instantánea.
+  - Orden: primero la instantánea de chats (lo más valioso) y después la multimedia de menor a mayor tamaño.
+- `Sha256Hasher.ComputeAsync(Stream)` en streaming (buffer de 1 MiB).
+- `Manifest` serializable con `System.Text.Json` (**source generators**, para que el *trimming* de Android no lo rompa).
+
+Aceptación: tests para ficheros nuevos, modificados y borrados, manifiesto vacío (primera subida), mismo día con dos ejecuciones, zona horaria cerca de medianoche, nombres con emojis/espacios y un árbol de 50 000 ficheros planificado en < 2 s.
+
+> **Prompt:** "Implementa la Fase 2 de `docs/PLAN.md` en `WhatsHub.Core` con tests xUnit. Sin dependencias de Android ni de red."
+
+---
+
+### Fase 3 — Destino S3 con multipart reanudable 🔀
+
+**Objetivo:** `S3Destination : IBackupDestination` sobre `AWSSDK.S3`.
+
+- Configuración: `ServiceURL = Endpoint`, `ForcePathStyle = true`, `AuthenticationRegion = Region`. Compatibilidad con R2: desactivar las opciones de checksum que R2 no soporte (**verificar** `RequestChecksumCalculation`/`ResponseChecksumValidation` con la versión del SDK usada).
+- `ValidateAsync`: escribe, lee y borra `.whatshub-probe`; errores claros (credenciales, bucket inexistente, sin permiso de borrado, reloj del móvil desfasado → `RequestTimeTooSkewed`).
 - `UploadAsync`:
-  1. obtener o crear la release (`POST /releases`, `tag_name=key`, `target_commitish` = rama por defecto, `body` con sha256/tamaño/fecha/dispositivo).
-  2. si ya existe un asset con ese nombre y distinto hash, borrarlo.
-  3. `POST https://uploads.github.com/repos/{o}/{r}/releases/{id}/assets?name=…` con `StreamContent` + `Content-Length` + `application/octet-stream`, `HttpCompletionOption.ResponseHeadersRead`, timeout largo (p. ej. 60 min), progreso por bytes.
-  4. validar 2 GiB máx. antes de empezar.
-- `PruneAsync(keepLast)`: lista releases con prefijo `backup-`, ordena por tag y borra release **y tag** (`DELETE /git/refs/tags/{key}`) de las sobrantes.
-- Cabeceras: `Authorization: Bearer`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version`, `User-Agent: WhatsHub`.
-- Reintentos con backoff exponencial para 5xx/429/errores de red; respeta `Retry-After` y `X-RateLimit-Reset`. Nunca reintentar 401/403/404/422.
+  - `< 64 MB` → `PutObject` con `Content-Length` conocido.
+  - `≥ 64 MB` → multipart con partes de 32 MB (configurable; S3 exige ≥ 5 MB salvo la última), leyendo del `Stream` con `Seek` hasta el offset de la parte.
+  - **Reanudación:** `UploadStateStore` guarda `{key, uploadId, partSize, sourceSize, sourceMtime, parts[{n, etag}]}` tras cada parte. Al reanudar, `ListParts` para reconciliar; si el fichero de origen ha cambiado, `AbortMultipartUpload` y se empieza de nuevo.
+  - Metadatos `x-amz-meta-sha256`, `x-amz-meta-mtime`.
+- Limpieza: aborta multiparts huérfanos con más de 7 días (`ListMultipartUploads`). Recomendación extra: regla de ciclo de vida en el bucket.
+- Reintentos con backoff exponencial (Polly o manual) para errores de red, 5xx y `SlowDown`; nunca para 403 o `NoSuchBucket`.
 
-Aceptación: tests con `HttpMessageHandler` falso cubriendo cada rama; test de integración **opcional** (se salta si falta `WHATSHUB_GITHUB_TOKEN`/`WHATSHUB_TEST_REPO`) que sube 5 MB aleatorios, comprueba, poda y limpia.
+Aceptación (contra MinIO en Docker):
+- subir 200 MB en multipart, **matar el proceso a mitad**, relanzar y comprobar que solo se suben las partes restantes y que el objeto final coincide byte a byte;
+- modificar el origen entre intentos → se aborta y se sube de nuevo;
+- `ListAsync`/`DeleteAsync` con prefijos.
 
-> **Prompt:** "Implementa la Fase 3 de `docs/PLAN.md`: `GitHubReleasesDestination` con HttpClient y streaming, tests con handler falso y un test de integración que se salte sin variables de entorno."
+> **Prompt:** "Implementa la Fase 3 de `docs/PLAN.md`: `S3Destination` con AWSSDK.S3, multipart reanudable con estado persistido, y tests de integración contra MinIO (docker)."
 
 ---
 
 ### Fase 4 — Orquestador + CLI de escritorio
 
-**Objetivo:** `BackupJob` y una CLI para probar el flujo completo desde el PC sin móvil.
+**Objetivo:** `SyncJob` completo y una CLI para probar el flujo y hacer la **primera carga desde el PC**.
 
-- `BackupJob.RunAsync(ct)` sigue el flujo de la sección 2; devuelve `BackupRun`, nunca lanza (captura y registra). Guarda "último sha256 subido" vía `ISettingsStore`/historial para el atajo *Unchanged*.
-- `InMemoryBackupHistory`, `JsonFileSettingsStore`, `EnvSecretStore` para la CLI.
-- `WhatsHub.Cli` (System.CommandLine):
-  - `whatshub validate --repo owner/name`
-  - `whatshub run --source <dir> --repo owner/name --keep 14`
-  - `whatshub list --repo owner/name`
-  - `whatshub prune --repo owner/name --keep N`
+- `SyncJob.RunAsync(ct)` sigue el flujo de la sección 2. Nunca lanza excepciones: devuelve `BackupRun`. Guarda el manifiesto cada 50 ficheros o 500 MB, para que al cortarse no se repita trabajo. Si se cancela, devuelve `PartiallyCompleted` con los ficheros pendientes.
+- Retención de instantáneas (`KeepSnapshots`) y modo espejo con periodo de gracia (se marca `deletedAt` en el manifiesto y se borra tras `MirrorGraceDays`).
+- Cálculo de uso (suma del manifiesto + instantáneas) frente a `QuotaBytes`; aviso a partir del 80 %.
+- CLI (System.CommandLine):
+  - `whatshub validate`
+  - `whatshub plan --source <dir>` (simulación: qué subiría y cuánto ocupa)
+  - `whatshub run --source <dir> [--no-media]`
+  - `whatshub usage`
+  - `whatshub restore --to <dir> [--snapshot AAAA-MM-DD] [--no-media]`
 
-Aceptación: con un directorio de prueba con `msgstore.db.crypt15` falso, `run` sube, un segundo `run` devuelve *Unchanged*, `prune` deja N. Tests del orquestador con dobles.
+Aceptación: con un árbol falso (1 DB + 500 ficheros de media), `run` sube todo; un segundo `run` da `NothingToDo`; al añadir 3 fotos solo se suben esas 3; `restore` reproduce el árbol con los mismos hashes.
 
 ---
 
 ### Fase 5 — App Android: acceso a la carpeta (SAF) 📱
 
-- `SafBackupSource : IBackupSource` en `Platforms/Android`: usa `DocumentFile`/`DocumentsContract` sobre el tree URI; `OpenReadAsync` vía `ContentResolver.OpenInputStream` (streaming).
-- Selector de carpeta con `ACTION_OPEN_DOCUMENT_TREE`, `EXTRA_INITIAL_URI` apuntando a `primary:Android/media/com.whatsapp/WhatsApp/Databases` (y variante `w4b`), `TakePersistableUriPermission` (lectura).
-- Detección: si el permiso persistido se pierde, estado "Requiere volver a elegir carpeta".
-- Plan B detrás de un ajuste "modo acceso total": `MANAGE_EXTERNAL_STORAGE` + `FileSystemBackupSource` con la ruta fija.
+- `SafBackupSource : IBackupSource`: recorre el árbol con `DocumentsContract.buildChildDocumentsUriUsingTree` + consultas al `ContentResolver` (mucho más rápido que `DocumentFile` en árboles grandes: pide solo `document_id`, nombre, tamaño, mtime y mime). `OpenReadAsync` con `ContentResolver.OpenFileDescriptor` → `FileStream` **con Seek** (lo necesita la reanudación multipart).
+- Selector con `EXTRA_INITIAL_URI` apuntando a `primary:Android/media/com.whatsapp/WhatsApp` (y la variante `w4b`), con `TakePersistableUriPermission`.
+- Si se pierde el permiso → estado "Requiere volver a elegir carpeta" + notificación.
+- Plan B (ajuste "acceso total"): `MANAGE_EXTERNAL_STORAGE` + `FileSystemBackupSource`.
 
-Pruebas manuales (tú): elegir carpeta, reiniciar móvil, la app sigue listando los ficheros y su tamaño.
+Pruebas manuales (tú): elegir la carpeta, reiniciar el móvil y comprobar que la app sigue listando; comparar el tiempo de enumeración de toda la carpeta Media (objetivo: < 30 s).
 
 ---
 
 ### Fase 6 — App Android: configuración y credenciales 📱🔀
 
-UI mínima (MAUI, `Shell` con 3 pestañas):
+UI mínima (MAUI `Shell`, 3 pestañas):
 
-1. **Estado**: última ejecución (estado, fecha, tamaño, enlace a la release), próxima ejecución, botón **"Subir ahora"**.
-2. **Configuración**: carpeta (botón elegir), repo `owner/name`, token (campo contraseña; tras guardar sólo se muestra `github_pat_…1234`), hora diaria, sólo Wi-Fi, sólo cargando, nº de copias a conservar, botón **"Probar conexión"** (`ValidateAsync`).
-3. **Historial**: lista de las últimas 50 `BackupRun`.
+1. **Estado**: última ejecución (estado, ficheros, MB, duración), progreso en curso, próxima ejecución, **uso del bucket frente a la cuota** (barra), botón **"Sincronizar ahora"**.
+2. **Configuración**: carpeta; proveedor (R2 / B2 / MinIO / personalizado → rellena el endpoint), bucket, access key, secret (se muestra enmascarado); incluir multimedia y qué subcarpetas; hora, solo Wi-Fi, solo cargando; instantáneas a conservar; modo espejo; botón **"Probar conexión"**.
+3. **Historial**: últimas 50 `BackupRun`.
 
-- `MauiSecretStore` (SecureStorage), `MauiSettingsStore` (Preferences), `SqliteBackupHistory` (`sqlite-net-pcl`).
-- MVVM con `CommunityToolkit.Mvvm`; los ViewModels sólo dependen de interfaces de Core (testeables).
+- `MauiSecretStore` (SecureStorage), `MauiSettingsStore` (Preferences), `SqliteBackupHistory` y `SqliteUploadStateStore` (`sqlite-net-pcl`); el manifiesto local va como fichero JSON en el almacenamiento interno de la app.
+- MVVM con `CommunityToolkit.Mvvm`; los ViewModels solo dependen de interfaces de Core.
 
-Aceptación: guardar/recuperar ajustes tras cerrar la app; "Probar conexión" muestra errores comprensibles (token caducado, repo inexistente, repo público).
+Aceptación: los ajustes persisten tras cerrar la app; "Probar conexión" da errores comprensibles.
 
 ---
 
 ### Fase 7 — App Android: ejecución programada 📱
 
-- `BackupWorker : Worker` (WorkManager) que resuelve servicios desde el contenedor de MAUI y llama a `BackupJob.RunAsync`.
-- `SetForegroundAsync`/`ForegroundInfo` con notificación de progreso (%), tipo `dataSync`; permisos `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS` (Android 13+), `INTERNET`, `ACCESS_NETWORK_STATE`.
-- `BackupScheduler.Schedule(AppSettings)`: `PeriodicWorkRequest` 24 h, `ExistingPeriodicWorkPolicy.Update`, retraso inicial = siguiente `DailyTime`, restricciones (`Unmetered` si `WifiOnly`, `RequiresCharging`), backoff exponencial. Reprogramar al cambiar ajustes.
-- "Subir ahora" = `OneTimeWorkRequest` expedited.
-- Diálogo para `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` y enlace a instrucciones por fabricante (dontkillmyapp.com).
-- Notificación final: éxito (tamaño + duración) o error (motivo + acción "Abrir app").
+- `SyncWorker` (WorkManager) → `SyncJob.RunAsync`, en primer plano (`SetForegroundAsync`, tipo `dataSync`) con notificación de progreso (MB subidos / total, fichero actual). Permisos: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS`, `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`.
+- Límite de Android 15+ para `dataSync` (~6 h por cada 24 h): al llegar a `onStopped`/timeout se guarda el estado y se reprograma. La siguiente ejecución continúa gracias a la reanudación.
+- `SyncScheduler.Schedule(AppSettings)`: `PeriodicWorkRequest` de 24 h, `ExistingPeriodicWorkPolicy.Update`, retraso inicial hasta `DailyTime`, restricciones (`Unmetered`, `RequiresCharging`), backoff exponencial. Si queda trabajo pendiente (`PartiallyCompleted`), encola un `OneTimeWorkRequest` de continuación con las mismas restricciones.
+- "Sincronizar ahora" = `OneTimeWorkRequest` con nombre único (`ExistingWorkPolicy.Keep`, para que no corra en paralelo con la diaria).
+- Exención de optimización de batería + enlace a dontkillmyapp.com para tu fabricante.
+- Notificación final con resumen, o de error con la acción "Abrir app".
 
-Pruebas manuales: "Subir ahora" con pantalla apagada; forzar ejecución con `adb shell cmd jobscheduler run -f com.diegotorres.whatshub <id>`; comprobar que al día siguiente hay nueva release sin abrir la app.
+Pruebas manuales: primera subida completa por Wi-Fi (desactivando el Wi-Fi a mitad y volviendo a activarlo: debe reanudar); forzar con `adb shell cmd jobscheduler run -f com.diegotorres.whatshub <id>`; comprobar al día siguiente que solo se ha subido el delta.
 
 ---
 
 ### Fase 8 — Endurecimiento
 
-- Mutex para que manual y programada no corran a la vez (`ExistingWorkPolicy.Keep` + nombre único).
-- Cancelación limpia (si WorkManager para el worker, borrar el asset a medio subir).
-- Detección de token próximo a caducar (cabecera `github-authentication-token-expiration`) → aviso 7 días antes.
-- Verificación post-subida: tamaño del asset == tamaño local.
-- Firma de release del APK en CI con keystore en *secrets* (`ANDROID_KEYSTORE_BASE64`, etc.) y publicación del APK como release del repo de la app.
-- `docs/USO.md`: instalación, configuración, cómo **restaurar** (descargar asset → copiar a `Databases/` renombrado a `msgstore.db.cryptNN` → reinstalar WhatsApp → restaurar con clave E2E).
+- Verificación post-subida (tamaño con `HeadObject`; sha256 opcional en una muestra aleatoria cada semana).
+- Reconstrucción del manifiesto desde el bucket (`ListObjects` + metadatos) si se pierde el local y el remoto.
+- Aviso si no hay una sincronización correcta en 3 días.
+- Firma del APK en CI con keystore en *secrets* y publicación del APK como release del repo de la app.
+- `docs/USO.md`: instalación, alta en R2/B2, configuración y **restauración** (con la CLI `restore` → copiar `WhatsApp/` al móvil nuevo, renombrar la instantánea a `Databases/msgstore.db.cryptNN` → instalar WhatsApp → restaurar con la clave E2E).
 
 ---
 
 ### Fase 9 — Opcionales (backlog)
 
-- Subir también `Media/` (troceado en partes < 2 GiB, manifest JSON por release).
-- Otros destinos: S3/MinIO/Cloudflare R2 (capa gratuita 10 GB), WebDAV/Nextcloud.
-- Cifrado adicional propio (AES-GCM con clave del usuario) antes de subir.
-- Widget/Quick Settings tile "Subir ahora".
-- Login por OAuth Device Flow en vez de PAT.
+- Cifrado propio de la multimedia (AES-GCM, clave derivada de una contraseña con Argon2/PBKDF2) antes de subir.
+- Deduplicación por contenido (clave = sha256) para fotos reenviadas que WhatsApp guarda varias veces.
+- Otros destinos: WebDAV/Nextcloud, SFTP.
+- Filtros por antigüedad ("no subir vídeos de más de 500 MB", "solo los últimos 12 meses de Media").
+- Tile de ajustes rápidos "Sincronizar ahora".
 
 ---
 
@@ -273,11 +320,11 @@ Fase 1 ──────┼─► Fase 2 ─┐
                               Fase 6 (UI) ─────┘
 ```
 
-- Hito **MVP-PC** (fases 1–4): la CLI sube una copia real copiada del móvil al repo.
-- Hito **MVP-Móvil** (5–7): subida diaria automática desde el teléfono.
+- Hito **MVP-PC** (fases 1–4): la CLI hace la primera carga de los ~3 GB al bucket real y las siguientes ejecuciones solo suben el delta.
+- Hito **MVP-Móvil** (5–7): sincronización diaria automática y reanudable desde el teléfono.
 - Hito **Estable** (8).
 
-## 5. Datos del dispositivo (rellenar en Fase 0)
+## 5. Datos del dispositivo (rellenar en la Fase 0)
 
 | Dato | Valor |
 |---|---|
@@ -286,7 +333,8 @@ Fase 1 ──────┼─► Fase 2 ─┐
 | WhatsApp o WhatsApp Business | |
 | Hora de la copia local | |
 | Copia E2E activada / tipo de clave | |
-| Ruta real de `Databases/` | |
-| Nombre y tamaño del fichero principal | |
-| Repo destino | |
-| Caducidad del PAT | |
+| Tamaño `Databases/` (y del `msgstore.db.cryptNN`) | |
+| Tamaño `Backups/` | |
+| Tamaño `Media/` (y subcarpetas principales) | |
+| Proveedor y bucket | |
+| Endpoint / región | |
