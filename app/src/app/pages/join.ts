@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { ToastController } from '@ionic/angular';
 import { Api, ApiError } from '../core/api';
 import { Auth } from '../core/auth';
 import { IONIC } from '../core/ionic';
@@ -30,22 +31,27 @@ interface Preview {
               </p>
             </div>
 
-            <div class="wh-notice text-left">
-              <ion-icon [name]="v.league.publicPredictions ? 'globe-outline' : 'lock-closed-outline'" />
-              <span>
-                @if (v.league.publicPredictions) { Liga con <b>porras públicas</b>: los miembros verán tu porra desde ya. }
-                @else { Las porras de la liga se mantienen ocultas hasta el cierre del 29N. }
-              </span>
-            </div>
+            @if (v.league.publicPredictions) {
+              <div class="wh-notice wh-notice-warn text-left" data-public-warning>
+                <ion-icon name="eye-outline" />
+                <span><b>Liga pública.</b> Al unirte, todos los miembros podrán ver tu porra desde el primer momento, no solo tras el cierre. Lo mismo con la de los demás.</span>
+              </div>
+            } @else {
+              <div class="wh-notice text-left">
+                <ion-icon name="lock-closed-outline" />
+                <span>Las porras de la liga se mantienen ocultas hasta el cierre del 29N.</span>
+              </div>
+            }
 
             @if (v.isMember) {
               <div class="wh-notice wh-notice-ok text-left"><ion-icon name="checkmark-circle" />Ya estás en esta liga.</div>
               <ion-button expand="block" (click)="goLeague(v.leagueId!)">Ir a la liga</ion-button>
             } @else if (v.loggedIn) {
               <p class="m-0 text-[15px] font-semibold">¿Seguro que quieres unirte?</p>
+              @if (v.league.publicPredictions) { <p class="wh-ink2 m-0 -mt-3 text-[13px]">Tu porra será visible para el grupo.</p> }
               <div class="flex flex-col gap-2">
                 <ion-button expand="block" data-join [disabled]="busy()" (click)="join()">
-                  @if (busy()) { <ion-spinner name="dots" /> } @else { Unirme }
+                  @if (busy()) { <ion-spinner name="dots" /> } @else { {{ v.league.publicPredictions ? 'Unirme y mostrar mi porra' : 'Unirme' }} }
                 </ion-button>
                 <ion-button expand="block" fill="clear" color="medium" (click)="later()">Ahora no</ion-button>
               </div>
@@ -73,6 +79,7 @@ export class JoinPage {
   private router = inject(Router);
   private auth = inject(Auth);
   private api = inject(Api);
+  private toasts = inject(ToastController);
   private code = '';
   p = signal<Preview | null>(null);
   invalid = signal(false);
@@ -108,6 +115,15 @@ export class JoinPage {
     try {
       const r = await this.api.post<{ league: { id: string } }>('/leagues/join', { code: this.code });
       await this.goLeague(r.league.id);
+      const v = this.p();
+      if (v) {
+        (await this.toasts.create({
+          message: v.league.publicPredictions
+            ? `Te has unido a «${v.league.name}». Liga pública: tu porra ya es visible para el grupo.`
+            : `Te has unido a «${v.league.name}».`,
+          duration: v.league.publicPredictions ? 4000 : 2000, position: 'top', icon: v.league.publicPredictions ? 'eye-outline' : 'checkmark-circle',
+        })).present();
+      }
     } catch (e) { this.error.set(e instanceof ApiError ? e.message : 'Error de red'); }
     finally { this.busy.set(false); }
   }

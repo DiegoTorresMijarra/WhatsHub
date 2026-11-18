@@ -8,10 +8,11 @@ import { IONIC } from '../core/ionic';
 import { LeagueView } from '../core/models';
 import { PartyStore } from '../core/party-store';
 import { Avatar } from '../ui/avatar';
+import { VoterChart } from '../ui/voter-chart';
 
 @Component({
   selector: 'page-league-detail',
-  imports: [Avatar, ...IONIC],
+  imports: [Avatar, VoterChart, ...IONIC],
   template: `
     <ion-header class="ion-no-border">
       <ion-toolbar>
@@ -79,6 +80,8 @@ import { Avatar } from '../ui/avatar';
             </div>
           </section>
 
+          <wh-voter-chart [votes]="votes()" [parties]="parties.list()" />
+
           <ion-button fill="clear" color="danger" size="small" class="self-center" (click)="leave()">Salir de la liga</ion-button>
         </div>
       } @else if (error()) { <div class="wh-page"><div class="wh-notice wh-notice-bad"><ion-icon name="alert-circle-outline" />{{ error() }}</div></div> }
@@ -99,6 +102,7 @@ export class LeagueDetailPage implements OnInit {
   error = signal('');
   private id = this.route.snapshot.paramMap.get('id')!;
   me = () => this.auth.user()?.id;
+  votes = () => this.view()?.members.map((m) => m.votedPartyId) ?? [];
   done = () => this.view()?.members.filter((m) => m.hasPrediction).length ?? 0;
 
   async ngOnInit() {

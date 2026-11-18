@@ -115,7 +115,9 @@ export class LeaguesPage {
     await a.present();
     const { role, data } = await a.onDidDismiss();
     if (role !== 'confirm') return;
-    await this.call(() => this.api.post<{ league: { id: string } }>('/leagues/join', { code: data.values.code }));
+    const code = String(data.values.code ?? '').trim().toUpperCase();
+    // Misma confirmación que el enlace de invitación (y el aviso si la liga es pública).
+    if (code) await this.router.navigate(['/join', code]);
   }
 
   private async call(fn: () => Promise<{ league: { id: string } }>) {

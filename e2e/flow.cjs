@@ -117,7 +117,8 @@ async function fillPorra(page, seats, cand, supporters, planB) {
   await B.screenshot({ path: `${out}/e6a-crear-publica.png` });
   await B.click('form ion-button[type=submit]'); await B.waitForSelector('[data-invite]'); await sleep(400);
   const pubCode = (await active(B).locator('[data-invite]').innerText()).trim();
-  await A.goto(BASE + `/join/${pubCode}`); await A.waitForSelector('[data-join]'); await sleep(300);
+  await A.goto(BASE + `/join/${pubCode}`); await A.waitForSelector('[data-public-warning]'); await sleep(400);
+  await A.screenshot({ path: `${out}/e6a2-aviso-publica.png` });
   await A.click('[data-join]'); await A.waitForSelector('text=porras públicas'); await sleep(500);
   await A.screenshot({ path: `${out}/e6b-liga-publica.png` });
   await A.click('.wh-row:has-text("Marta")'); await A.waitForSelector('text=Los puntos llegarán tras el cierre'); await sleep(500);
@@ -129,6 +130,11 @@ async function fillPorra(page, seats, cand, supporters, planB) {
   const txt = await active(B).locator('ion-content').innerText();
   if (/Escaños \d/.test(txt)) throw new Error('FUGA: se ven puntos antes del cierre');
   await B.screenshot({ path: `${out}/e6-antes-cierre.png` });
+  const summary = (await active(B).locator('[data-summary]').innerText()).trim();
+  step('gráfica del grupo: ' + summary);
+  if (summary !== 'En tu grupo hay 1 votante del PP y 1 del PSOE.') throw new Error('Resumen de votantes inesperado: ' + summary);
+  await active(B).locator('wh-voter-chart').scrollIntoViewIfNeeded(); await sleep(300);
+  await B.screenshot({ path: `${out}/e6d-votantes-grupo.png` });
 
   step('metadatos OG del enlace de invitación');
   const ogHtml = await (await fetch(`${BASE}/join/${code}`)).text();
