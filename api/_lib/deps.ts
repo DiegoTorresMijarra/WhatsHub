@@ -9,17 +9,27 @@ export interface Deps {
   secureCookie: boolean;
 }
 
-export function resendMailer(apiKey: string | undefined, from: string) {
+export interface BrevoOptions {
+  apiKey: string | undefined;
+  /** Remitente: debe ser un remitente/dominio validado en Brevo. */
+  fromEmail: string;
+  fromName: string;
+  fetchImpl?: typeof fetch;
+}
+
+/** Envío transaccional con Brevo (https://developers.brevo.com/reference/sendtransacemail). */
+export function brevoMailer({ apiKey, fromEmail, fromName, fetchImpl = fetch }: BrevoOptions) {
   return async (to: string, subject: string, text: string) => {
     if (!apiKey) {
+      // Sin clave (desarrollo): el email se imprime en consola en lugar de enviarse.
       console.log(`[mail dev] to=${to} subject=${subject}\n${text}`);
       return;
     }
-    const r = await fetch('https://api.resend.com/emails', {
+    const r = await fetchImpl('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
-      headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from, to, subject, text }),
+      headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ sender: { name: fromName, email: fromEmail }, to: [{ email: to }], subject, textContent: text }),
     });
-    if (!r.ok) throw new Error(`Resend ${r.status}`);
+    if (!r.ok) throw new Error(`Brevo ${r.status}: ${(await r.text()).slice(0, 200)}`);
   };
 }

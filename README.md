@@ -1,22 +1,142 @@
 # WhatsHub
+
+PWA mobile-first para una **porra de las elecciones generales de España del 29N de 2026** (350 escaños) con **ligas privadas**.
+
+- **App**: Ionic + Angular (PWA), Tailwind CSS (con `preflight` desactivado, lo resetea Ionic).
+- **API**: funciones serverless de Vercel (`api/[...path].ts`).
+- **Base de datos**: Postgres en Neon.
+- **Email (login mágico)**: Brevo.
+
+Cada usuario tiene una porra global (escaños por partido + pactómetro con Plan A y Plan B), editable hasta el cierre (**20:00 hora peninsular del 29N**), que puntúa en todas sus ligas. Las porras ajenas solo se ven tras el cierre.
+
+---
+
+## Cómo arrancar
+
+### Requisitos
+- Node.js 22 o superior y npm.
+- Para producción: cuentas gratuitas en [Neon](https://neon.com), [Brevo](https://www.brevo.com) y [Vercel](https://vercel.com).
+
+### Opción A — Local sin cuentas (lo más rápido)
+No necesita Neon ni Brevo: usa Postgres en memoria (PGlite) y los emails salen por consola.
+
+```bash
+git clone https://github.com/DiegoTorresMijarra/WhatsHub.git && cd WhatsHub
+npm ci
+npm --prefix app ci
+npm run dev:local          # compila la app y arranca en http://localhost:4300
+```
+
+- Entra con cualquier email: el **código de 6 dígitos** y el enlace aparecen en la consola donde corre el servidor.
+- El admin por defecto es `admin@x.es`. Para otro: `ADMIN_EMAILS=yo@correo.com npm run dev:local`.
+- Los datos se pierden al parar el servidor (es memoria).
+
+### Opción B — Con tu base de datos Neon
+1. **Instala el CLI y entra**
+   ```bash
+   npm i -g neon@latest      # o usa `npx neon@latest` en lugar de `neon`
+   neon login                # abre el navegador
+   ```
+2. **Provisiona**: el repo ya trae `neon.ts`. Enlaza tu proyecto y despliega:
+   ```bash
+   neon init -y --org-id <TU_ORG_ID> --project-id <TU_PROJECT_ID> --branch production --services postgres
+   neon deploy               # escribe DATABASE_URL, DATABASE_URL_UNPOOLED... en .env.local (ignorado por git)
+   ```
+3. **Crea las tablas y carga los partidos**
+   ```bash
+   npm run migrate           # aplica db/schema.sql (usa la conexión directa, sin pooler)
+   npm run seed              # carga db/seed/parties.csv
+   ```
+4. **Arranca contra Neon**
+   ```bash
+   npm run dev:neon          # http://localhost:4300, con tus datos reales en Neon
+   ```
+
+### Opción C — Email real con Brevo
+Sin `BREVO_API_KEY` el email se imprime en consola. Para enviarlo de verdad:
+
+1. Crea una cuenta en Brevo.
+2. **Valida un remitente**: *Senders, Domains & Dedicated IPs → Senders → Add a sender*, y confirma el email que te llega. Para producción conviene además **autenticar tu dominio** (DKIM/DMARC) para que no caiga en spam.
+3. **Genera la API key**: *SMTP & API → API Keys → Generate a new API key*.
+4. Pon en `.env.local` (o en Vercel):
+   ```
+   BREVO_API_KEY=xkeysib-...
+   MAIL_FROM_EMAIL=el-remitente@validado.es
+   MAIL_FROM_NAME=WhatsHub
+   ```
+   `MAIL_FROM_EMAIL` **debe ser el remitente validado** en Brevo, o la API rechazará el envío (el login devolverá un error en lugar de fingir que se envió).
+
+---
+
+## Despliegue en Vercel
+1. Importa el repo en Vercel. `vercel.json` ya define el build (`npm --prefix app ci && npm --prefix app run build`), la carpeta de salida y la función de la API; las rutas que no son `/api` caen en `index.html`.
+2. Define estas **variables de entorno** (ver `.env.example`):
+
+   | Variable | Valor |
+   |---|---|
+   | `DATABASE_URL` | La URL **pooled** de Neon (host con `-pooler`) |
+   | `APP_URL` | El origen final, p. ej. `https://whatshub.vercel.app` (enlaces mágicos, CSRF y cookie `Secure`) |
+   | `ADMIN_EMAILS` | Emails de admin separados por comas |
+   | `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME` | Ver Opción C |
+
+   No definas `DB_DRIVER`: en Vercel usa `node-postgres` con `attachDatabasePool` por defecto.
+3. Despliega. El esquema y los partidos se cargan **una vez** desde tu máquina con `npm run migrate` y `npm run seed` (ver Opción B).
+
+---
+
+## Antes del 29N: datos a completar
+1. **Lista de partidos**: edita `db/seed/parties.csv` con los partidos con ≥0,2 % en el último CIS preelectoral (columnas `id,short_name,name,candidate,cis_pct,sort,is_other`; debe haber una fila `Otros` con `is_other=true`). Luego `npm run seed`. **Se rechaza si ya hay porras guardadas** (la lista queda congelada).
+2. **Hora de cierre**: por defecto `2026-11-29T19:00:00Z` (20:00 CET). Se guarda en la tabla `settings` (`closes_at`).
+
+## Resultados oficiales (admin)
+Entra con un email de `ADMIN_EMAILS` → **Ajustes → Resultados oficiales**. Sube o pega un CSV, pulsa **Validar** (vista previa, no guarda) y luego **Guardar**. Todos los rankings se recalculan solos.
+
+- **Escaños**: cabecera `party,seats`, un partido por fila (por `id` o nombre corto); lo que no esté en la lista va en «Otros»; debe sumar 350.
+  ```
+  party,seats
+  PSOE,140
+  PP,110
+  Vox,60
+  Otros,40
+  ```
+- **Pacto** (una sola fila): `kind,candidate,supporters`; `kind` es `government` o `repeat`, apoyos separados por `|`.
+  ```
+  kind,candidate,supporters
+  government,PSOE,Vox|Otros
+  ```
+Acepta `,` o `;` como separador (Excel en español). Los puntos del pacto pueden subirse más tarde que los de escaños.
+
+## Puntuación
+Todos los pesos están en **un único archivo**: [`shared/scoring.config.ts`](shared/scoring.config.ts).
+
+- **Escaños**: `1000 − Σ|predicho − real|` por partido (mínimo 0) + bonus fijo (50) por cada partido acertado exacto.
+- **Pactómetro**: un plan acierta solo si coinciden candidato y conjunto exacto de apoyos (o ambos son «repetición electoral»). Acierta el Plan A → 100 % de los puntos del pacto; solo el Plan B → 50 %.
+- Sin desempate: los empatados comparten posición.
+
+---
+
 ## Desarrollo
-- `npm test` — tests de scoring (`shared/`) y de la API (PGlite en memoria).
-- Base de datos: `psql "$DATABASE_URL" -f db/schema.sql` y `npx tsx scripts/seed.ts` (lista de partidos en `db/seed/parties.csv`).
-- Variables de entorno: ver `.env.example`.
-- Resultados oficiales: el admin sube un CSV a `PUT /api/admin/results/seats` (`party,seats`) y `PUT /api/admin/results/pact` (`kind,candidate,supporters` con apoyos separados por `|`). Añade `?dryRun=1` para validar sin guardar.
 
-### App (Ionic + Angular, PWA)
-- `cd app && npm ci && npm start` — dev server en :4200, con proxy de `/api` a :3000 (`vercel dev`).
-- `npm --prefix app run build` — build de producción (`app/dist/app/browser`).
-- Tailwind 3 con `preflight: false` (lo resetea Ionic). Imports compartidos con la API vía alias `@shared/*`.
-- Despliegue: `vercel.json` construye la app y sirve la API desde `api/[...path].ts`; las rutas no-API caen en `index.html`.
+| Comando | Qué hace |
+|---|---|
+| `npm test` | Tests de scoring (`shared/`), de la API (PGlite), del driver `pg` y del mailer de Brevo |
+| `npm run build` | Compila la app (`app/dist/app/browser`) |
+| `npm run dev:local` / `dev:neon` | Servidor local con PGlite / con Neon |
+| `npm run migrate` / `npm run seed` | Esquema y partidos en la base de `DATABASE_URL_UNPOOLED` o `DATABASE_URL` |
+| `npm --prefix app start` | Servidor de desarrollo de Angular en :4200 (hace proxy de `/api` a :3000, p. ej. con `vercel dev`) |
+| `node e2e/flow.cjs <carpeta>` | E2E con Playwright (2 usuarios + admin, hasta el ranking) con el servidor local en marcha; guarda capturas |
 
-### Servidor local y E2E (sin Neon ni Resend)
-- `npm --prefix app run build && npx tsx scripts/dev-server.ts` — API real sobre PGlite en memoria + app en http://localhost:4300. Los emails se imprimen en consola. Admin por defecto: `admin@x.es` (`ADMIN_EMAILS` para cambiarlo).
-- `node e2e/flow.cjs <carpeta>` — recorre el flujo completo con Playwright (crear liga, invitar, porras, resultados por CSV, cierre y ranking) y guarda capturas. Los endpoints `/__dev/*` solo existen en este servidor.
+**Estructura**
+```
+app/      Ionic + Angular (PWA). Alias @shared/* hacia ../shared
+api/      Función serverless (api/[...path].ts) y lógica en api/_lib/
+shared/   Tipos, validaciones y scoring, usados por app y API
+db/       schema.sql y seed/parties.csv
+scripts/  migrate, seed y dev-server (con endpoints /__dev/* solo para desarrollo/E2E)
+e2e/      Prueba del flujo completo
+```
 
-### Neon (Postgres)
-- `neon.ts` declara los servicios; `neon deploy` los provisiona y escribe `.env.local` (ignorado por git).
-- Esquema: `npm run migrate` (usa `DATABASE_URL_UNPOOLED`, conexión directa). Partidos: `npm run seed`.
-- Driver: `node-postgres` + `attachDatabasePool` en Vercel (URL *pooled*); SQL sobre HTTPS (`@neondatabase/serverless`) fuera de Vercel. Se elige con `DB_DRIVER`.
-- Probar la UI real contra Neon: `USE_NEON=1 npx tsx --env-file=.env.local scripts/dev-server.ts` y `node e2e/flow.cjs`. Ese E2E escribe datos de prueba: úsalo en una rama de desarrollo (`neon checkout dev --create`) o limpia después.
+**Notas**
+- Driver de base de datos: `node-postgres` en Vercel (URL pooled) y SQL sobre HTTPS (`@neondatabase/serverless`) fuera de Vercel. Se fuerza con `DB_DRIVER=pg|http`.
+- El E2E contra Neon (`dev:neon`) escribe datos de prueba: úsalo en una rama de desarrollo (`neon checkout dev --create`) o limpia después.
+- `neon.ts` declara también `auth: true` (Neon Auth), que **la app no usa**: el login es propio, con enlace mágico y código por email. Puedes quitarlo de `neon.ts` si no vas a migrar.

@@ -1,5 +1,5 @@
 /**
- * Servidor local SIN Neon/Resend: API real sobre PGlite en memoria + app compilada.
+ * Servidor local SIN Neon/Brevo: API real sobre PGlite en memoria + app compilada.
  *   npm --prefix app run build && npx tsx scripts/dev-server.ts
  * Solo desarrollo/E2E: expone /__dev/mail y /__dev/now.
  */
