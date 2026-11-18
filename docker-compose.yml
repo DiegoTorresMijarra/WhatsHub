@@ -1,0 +1,59 @@
+# Entorno local completo con Postgres real (sin Neon ni Brevo):
+#   docker compose up            → app en http://localhost:4300 (los emails salen en los logs)
+#   docker compose up db         → solo Postgres, para usarlo desde tu máquina:
+#       DATABASE_URL=postgres://whatshub:whatshub@localhost:5432/whatshub DB_DRIVER=pg npm run migrate
+#   docker compose down -v       → borra también los datos
+name: whatshub
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: whatshub
+      POSTGRES_PASSWORD: whatshub
+      POSTGRES_DB: whatshub
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U whatshub -d whatshub"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    image: node:22-alpine
+    working_dir: /work
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: "4300"
+      USE_DB: "1"
+      DB_DRIVER: pg
+      DATABASE_URL: postgres://whatshub:whatshub@db:5432/whatshub
+      # Explícita para que `migrate` NUNCA use la de un .env.local de tu máquina (que apuntaría a Neon).
+      DATABASE_URL_UNPOOLED: postgres://whatshub:whatshub@db:5432/whatshub
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-admin@x.es}
+    ports:
+      - "4300:4300"
+    volumes:
+      - .:/work
+      # node_modules dentro de volúmenes: no se mezclan con los de tu máquina (otro SO/arquitectura)
+      - root_node_modules:/work/node_modules
+      - app_node_modules:/work/app/node_modules
+      - app_angular_cache:/work/app/.angular
+    command: >
+      sh -c "npm ci &&
+             npm --prefix app ci &&
+             npm run build &&
+             npm run migrate &&
+             (npm run seed || echo 'seed omitido (ya hay porras: la lista de partidos está congelada)') &&
+             npx tsx scripts/dev-server.ts"
+
+volumes:
+  pgdata:
+  root_node_modules:
+  app_node_modules:
+  app_angular_cache:

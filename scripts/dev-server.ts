@@ -15,11 +15,11 @@ const PORT = Number(process.env.PORT ?? 4300);
 const ROOT = 'app/dist/app/browser';
 const ADMINS = (process.env.ADMIN_EMAILS ?? 'admin@x.es').split(',');
 
-// USE_NEON=1 → usa DATABASE_URL (Neon real, ya migrada); si no, PGlite en memoria.
+// USE_DB=1 (o USE_NEON=1) → usa DATABASE_URL (Neon o Postgres local, ya migrada); si no, PGlite en memoria.
 let db: Db;
-if (process.env.USE_NEON) {
+if (process.env.USE_DB || process.env.USE_NEON) {
   db = createDb(process.env.DATABASE_URL!);
-  console.log('Base de datos: Neon');
+  console.log('Base de datos: DATABASE_URL');
 } else {
   const pg = new PGlite();
   await pg.exec(readFileSync('db/schema.sql', 'utf8'));

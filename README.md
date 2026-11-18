@@ -31,6 +31,21 @@ npm run dev:local          # compila la app y arranca en http://localhost:4300
 - El admin por defecto es `admin@x.es`. Para otro: `ADMIN_EMAILS=yo@correo.com npm run dev:local`.
 - Los datos se pierden al parar el servidor (es memoria).
 
+### Opción A2 — Local con Docker (Postgres real)
+Levanta un Postgres 16 y la app, sin Neon ni Brevo. Requiere Docker con Compose.
+
+```bash
+docker compose up            # primera vez: instala dependencias y compila (tarda unos minutos)
+```
+
+- App en http://localhost:4300. Los emails de login (enlace y código) salen en los logs: `docker compose logs -f app`.
+- Aplica el esquema y carga `db/seed/parties.csv` automáticamente; los datos persisten en el volumen `pgdata`.
+- `docker compose up db` levanta solo Postgres (puerto 5432, usuario/clave/base `whatshub`) para usarlo desde tu máquina:
+  `DATABASE_URL=postgres://whatshub:whatshub@localhost:5432/whatshub DB_DRIVER=pg npm run migrate`
+- Admin por defecto `admin@x.es`; otro: `ADMIN_EMAILS=yo@correo.com docker compose up`.
+- `docker compose down -v` borra también los datos.
+- El contenedor fija `DATABASE_URL_UNPOOLED` a su propia base, para que un `.env.local` tuyo (apuntando a Neon) no se use por error.
+
 ### Opción B — Con tu base de datos Neon
 1. **Instala el CLI y entra**
    ```bash
@@ -121,7 +136,8 @@ Todos los pesos están en **un único archivo**: [`shared/scoring.config.ts`](sh
 |---|---|
 | `npm test` | Tests de scoring (`shared/`), de la API (PGlite), del driver `pg` y del mailer de Brevo |
 | `npm run build` | Compila la app (`app/dist/app/browser`) |
-| `npm run dev:local` / `dev:neon` | Servidor local con PGlite / con Neon |
+| `npm run dev:local` / `dev:neon` | Servidor local con PGlite / con la base de `.env.local` (Neon) |
+| `docker compose up` | Postgres 16 + app en Docker (ver Opción A2) |
 | `npm run migrate` / `npm run seed` | Esquema y partidos en la base de `DATABASE_URL_UNPOOLED` o `DATABASE_URL` |
 | `npm --prefix app start` | Servidor de desarrollo de Angular en :4200 (hace proxy de `/api` a :3000, p. ej. con `vercel dev`) |
 | `node e2e/flow.cjs <carpeta>` | E2E con Playwright (2 usuarios + admin, hasta el ranking) con el servidor local en marcha; guarda capturas |
@@ -134,6 +150,7 @@ shared/   Tipos, validaciones y scoring, usados por app y API
 db/       schema.sql y seed/parties.csv
 scripts/  migrate, seed y dev-server (con endpoints /__dev/* solo para desarrollo/E2E)
 e2e/      Prueba del flujo completo
+docker-compose.yml   Postgres + app para pruebas en local
 ```
 
 **Notas**
