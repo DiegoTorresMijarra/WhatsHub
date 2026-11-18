@@ -21,6 +21,16 @@ const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newInvite = () => Array.from({ length: 8 }, () => INVITE_ALPHABET[randomInt(INVITE_ALPHABET.length)]).join('');
 const isClosed = async (d: Deps) => d.now() >= (await getClosesAt(d.db));
 
+// ───────── Versión ─────────
+/** Versión del despliegue. La app la compara con la suya para saber si debe recargar. */
+route('GET', '/version', async (_r, _m, d) => {
+  const v = d.version ?? { commit: 'dev' };
+  return json({
+    commit: v.commit, short: v.commit === 'dev' ? 'dev' : v.commit.slice(0, 7),
+    deploymentId: v.deploymentId ?? null, env: v.env ?? null,
+  });
+});
+
 // ───────── Config / sesión ─────────
 route('GET', '/config', async (_r, _m, d) => {
   const closesAt = await getClosesAt(d.db);
@@ -492,7 +502,15 @@ route('GET', '/admin/users', async (req, _m, d) => {
 
 // ───────── Entrada ─────────
 export function createApp(deps: Deps) {
+  const commit = deps.version?.commit ?? 'dev';
   return async (req: Request): Promise<Response> => {
+    const res = await dispatch(req);
+    // Cada respuesta anuncia la versión desplegada: la app detecta así que hay una nueva sin sondear.
+    res.headers.set('x-app-version', commit);
+    return res;
+  };
+
+  async function dispatch(req: Request): Promise<Response> {
     try {
       const url = new URL(req.url);
       // En Vercel, un rewrite manda todo /api/* a la función y pasa la ruta original en `__p`.
@@ -514,5 +532,5 @@ export function createApp(deps: Deps) {
       console.error(e);
       return json({ error: 'Error interno' }, 500);
     }
-  };
+  }
 }

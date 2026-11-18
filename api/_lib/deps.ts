@@ -10,6 +10,8 @@ export interface Deps {
   secureCookie: boolean;
   /** index.html de la SPA (para inyectar metadatos Open Graph en los enlaces de invitación). */
   indexHtml?: () => Promise<string>;
+  /** Versión desplegada (commit). Se anuncia en /version y en la cabecera x-app-version de cada respuesta. */
+  version?: { commit: string; deploymentId?: string | null; env?: string | null };
 }
 
 export interface BrevoOptions {

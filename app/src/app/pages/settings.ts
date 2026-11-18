@@ -9,6 +9,8 @@ import { Party } from '../core/models';
 import { partyColor } from '../core/parties';
 import { PartyStore } from '../core/party-store';
 import { Avatar } from '../ui/avatar';
+import { AppUpdates } from '../core/updates';
+import { shortTime } from '../core/format';
 
 @Component({
   selector: 'page-settings',
@@ -84,12 +86,23 @@ import { Avatar } from '../ui/avatar';
             <div class="flex-1 text-[15px] font-semibold">Cerrar sesión</div>
           </div>
         </div>
+
+        <div class="wh-muted flex flex-col items-center gap-1 text-center text-xs" data-version>
+          <span>WhatsHub · versión <span class="wh-code">{{ updates.client.short }}</span> · {{ short(updates.client.builtAt) }}</span>
+          @if (updates.outdated()) {
+            <button type="button" class="bg-transparent text-xs font-semibold text-[color:var(--wh-accent)]" (click)="updates.reload()">
+              Hay una versión nueva · Recargar
+            </button>
+          }
+        </div>
       </div>
     </ion-content>
   `,
 })
 export class SettingsPage {
   auth = inject(Auth);
+  updates = inject(AppUpdates);
+  short = shortTime;
   parties = inject(PartyStore);
   color = partyColor;
   private api = inject(Api);

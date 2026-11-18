@@ -28,6 +28,12 @@ function build() {
     appUrl,
     secureCookie: appUrl.startsWith('https://'),
     indexHtml: () => indexHtml(appUrl),
+    // Variables de sistema de Vercel (mismo commit con el que se compiló la web de este despliegue).
+    version: {
+      commit: process.env.VERCEL_GIT_COMMIT_SHA || 'dev',
+      deploymentId: process.env.VERCEL_DEPLOYMENT_ID ?? null,
+      env: process.env.VERCEL_ENV ?? null,
+    },
   });
 }
 

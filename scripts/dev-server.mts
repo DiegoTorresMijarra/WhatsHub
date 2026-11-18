@@ -4,6 +4,7 @@
  * Solo desarrollo/E2E: expone /__dev/mail y /__dev/now.
  */
 import { PGlite } from '@electric-sql/pglite';
+import { execSync } from 'node:child_process';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
@@ -31,10 +32,15 @@ if (process.env.USE_DB || process.env.USE_NEON) {
 await seedParties(db, readFileSync(process.env.PARTIES_CSV ?? 'db/seed/parties.csv', 'utf8'));
 
 let now = new Date();
+// APP_COMMIT permite simular un despliegue nuevo (para probar el aviso de «recarga»).
+const commit = process.env.APP_COMMIT || (() => {
+  try { return execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return 'dev'; }
+})();
 const mails: Record<string, string> = {};
 const htmls: Record<string, string> = {};
 const app = createApp({
   db, now: () => now, adminEmails: ADMINS, appUrl: `http://localhost:${PORT}`, secureCookie: false,
+  version: { commit, env: 'local' },
   indexHtml: async () => readFileSync(join(ROOT, 'index.html'), 'utf8'),
   mailer: async (to, _s, text, html) => { mails[to] = text; if (html) htmls[to] = html; console.log(`[mail] ${to}\n${text}\n`); },
 });

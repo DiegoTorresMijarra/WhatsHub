@@ -8,7 +8,7 @@ import { addIcons } from 'ionicons';
 import {
   add, addOutline, alertCircleOutline, arrowForward, checkmark, checkmarkCircle, chevronForward, copyOutline, createOutline,
   documentTextOutline, eyeOutline, globeOutline, gridOutline, homeOutline, informationCircleOutline, listOutline, lockClosedOutline, logOutOutline,
-  mailOutline, peopleOutline, personCircleOutline, personOutline, removeOutline, shareOutline, shieldCheckmarkOutline,
+  mailOutline, peopleOutline, personCircleOutline, personOutline, refreshOutline, removeOutline, shareOutline, shieldCheckmarkOutline,
   statsChartOutline, timeOutline, trophyOutline,
 } from 'ionicons/icons';
 
@@ -16,7 +16,7 @@ export function registerIcons() {
   addIcons({
     add, addOutline, alertCircleOutline, arrowForward, checkmark, checkmarkCircle, chevronForward, copyOutline, createOutline,
     documentTextOutline, eyeOutline, globeOutline, gridOutline, homeOutline, informationCircleOutline, listOutline, lockClosedOutline, logOutOutline,
-    mailOutline, peopleOutline, personCircleOutline, personOutline, removeOutline, shareOutline, shieldCheckmarkOutline,
+    mailOutline, peopleOutline, personCircleOutline, personOutline, refreshOutline, removeOutline, shareOutline, shieldCheckmarkOutline,
     statsChartOutline, timeOutline, trophyOutline,
   });
 }

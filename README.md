@@ -108,6 +108,13 @@ Sin `BREVO_API_KEY` el email se imprime en consola. Para enviarlo de verdad:
 - SEO y vista previa en WhatsApp/Telegram/X/Facebook: `index.html` lleva `description`, Open Graph y Twitter Card con `og.png` (1200×630). Para `/join/CÓDIGO`, Vercel reescribe a `/api/og/join/CÓDIGO`, que devuelve el mismo `index.html` con título y descripción de la liga («Únete a «Amigos del 29N»…»). Las URLs absolutas salen de `APP_URL`. Si cambias de dominio, actualiza también las de `app/src/index.html`.
 - WhatsApp cachea las vistas previas: si un enlace ya se compartió antes del cambio, puede tardar en actualizarse.
 
+## Versión y actualizaciones
+- **Versión de la web**: `npm run build` sella el commit y la hora de compilación (`app/scripts/write-version.mjs` → `version.generated.ts`, no versionado). En Vercel usa `VERCEL_GIT_COMMIT_SHA`.
+- **Versión de la API**: `GET /api/version` (`commit`, `short`, `deploymentId`, `env`) y cabecera `x-app-version` en **todas** las respuestas.
+- **Detector**: la app compara su commit con el `x-app-version` de cada llamada a la API (y al abrir/volver a la app y cada 15 min, además del aviso del service worker). Si no coinciden, hay versión nueva: recién abierta se recarga sola (una vez, sin bucles); si no, aviso «Versión nueva disponible · Recargar». Antes de recargar se activa la versión nueva del service worker para no volver a servir la caché.
+- Se ve en **Perfil** (pie: «versión abc1234 · fecha») y en **Admin → Resumen** (API vs. web, «Al día» / «Desactualizada»).
+- En local, `APP_COMMIT=loquesea npm run dev:local` simula un despliegue distinto para probar el aviso.
+
 ## Panel de administración
 Entra con un email de `ADMIN_EMAILS` → **Perfil → Panel de administración** (`/admin`):
 
@@ -121,7 +128,6 @@ Entra con un email de `ADMIN_EMAILS` → **Perfil → Panel de administración**
 - Plan A y Plan B deben ser alternativas reales: no pueden ser idénticos ni *compatibles* (si los dos son de gobierno, ningún bloque —candidato + apoyos— puede contener al otro).
 - Al crear una liga se puede marcar **Porras públicas**: sus miembros ven las porras de los demás desde el principio (la puntuación sigue llegando al cierre). No se puede cambiar después (columna `leagues.public_predictions`).
 - En cada liga, la tarjeta **«¿Qué vota tu grupo?»** resume los votantes orgullosos («En tu grupo hay 12 votantes del PP, 11 de Vox y 6 de SALF») con su gráfica.
-- La app instalada (PWA) busca versiones nuevas al abrirse, al volver a primer plano y cada 15 min; si acaba de abrirse se recarga sola y, si no, ofrece «Actualizar».
 - **Votante orgulloso** (Perfil): cada usuario puede elegir a qué partido vota; su avatar se tiñe con el color del partido y lleva una banderita. Opcional, visible para los miembros de sus ligas y se puede quitar (columna `users.voted_party_id`).
 - Al entrar por primera vez se pide un nombre visible (columna `users.name_confirmed`). **Tras actualizar, aplica `npm run migrate`** en bases existentes para crear las columnas nuevas.
 

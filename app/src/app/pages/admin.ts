@@ -7,6 +7,7 @@ import { IONIC } from '../core/ionic';
 import { Party, Plan } from '../core/models';
 import { describePlan, partyColor } from '../core/parties';
 import { Avatar } from '../ui/avatar';
+import { AppUpdates } from '../core/updates';
 
 type Tab = 'overview' | 'leagues' | 'users' | 'results';
 type Kind = 'seats' | 'pact';
@@ -77,6 +78,30 @@ interface AdminUser {
                 <div class="wh-muted mt-1.5 text-xs">{{ short(o.closesAt) }}</div>
               </div>
             </div>
+
+            <section class="wh-card flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4" data-admin-version>
+              <div>
+                <div class="wh-stat-label">Versión en producción</div>
+                <div class="mt-1 text-[15px] font-semibold">
+                  API <span class="wh-code">{{ apiShort() }}</span>
+                  @if (ver()?.env) { <span class="wh-muted font-normal"> · {{ ver()!.env }}</span> }
+                </div>
+              </div>
+              <div>
+                <div class="wh-stat-label">Esta app</div>
+                <div class="mt-1 text-[15px] font-semibold">Web <span class="wh-code">{{ updates.client.short }}</span>
+                  <span class="wh-muted font-normal"> · compilada {{ short(updates.client.builtAt) }}</span></div>
+              </div>
+              <div class="ml-auto flex items-center gap-2">
+                @if (!ver()) { <span class="wh-pill">Comprobando…</span> }
+                @else if (ver()!.commit === 'dev' || updates.client.commit === 'dev') { <span class="wh-pill">Sin versión (local)</span> }
+                @else if (ver()!.commit === updates.client.commit) { <span class="wh-pill wh-pill-ok"><ion-icon name="checkmark" />Al día</span> }
+                @else {
+                  <span class="wh-pill wh-pill-warn"><ion-icon name="refresh-outline" />Desactualizada</span>
+                  <ion-button size="small" (click)="updates.reload()">Recargar</ion-button>
+                }
+              </div>
+            </section>
 
             <div class="flex flex-wrap items-center gap-2 text-[13px]">
               <span class="wh-muted">Resultados oficiales:</span>
@@ -247,6 +272,9 @@ export class AdminPage {
   time = madridTime;
   left = (iso: string) => countdown(iso);
 
+  updates = inject(AppUpdates);
+  ver = signal<{ commit: string; short: string; deploymentId: string | null; env: string | null } | null>(null);
+  apiShort = () => this.ver()?.short ?? '…';
   tab = signal<Tab>('overview');
   error = signal('');
   parties = signal<Party[]>([]);
@@ -266,7 +294,11 @@ export class AdminPage {
     try {
       if (!this.parties().length) this.parties.set((await this.api.get<{ parties: Party[] }>('/parties')).parties);
       const t = this.tab();
-      if (t === 'overview') this.ov.set(await this.api.get<Overview>('/admin/overview'));
+      if (t === 'overview') {
+        const [o, v] = await Promise.all([this.api.get<Overview>('/admin/overview'), this.api.get<{ commit: string; short: string; deploymentId: string | null; env: string | null }>('/version')]);
+        this.ov.set(o);
+        this.ver.set(v);
+      }
       if (t === 'leagues') this.leagues.set((await this.api.get<{ leagues: AdminLeague[] }>('/admin/leagues')).leagues);
       if (t === 'users') this.users.set((await this.api.get<{ users: AdminUser[] }>('/admin/users')).users);
     } catch (e) { this.error.set(e instanceof ApiError ? e.message : 'Error de red'); }

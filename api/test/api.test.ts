@@ -233,6 +233,23 @@ describe('ligas y visibilidad', () => {
   });
 });
 
+describe('versión desplegada', () => {
+  it('/version y cabecera x-app-version en todas las respuestas (también errores)', async () => {
+    const { db } = await setup();
+    const { createApp } = await import('../_lib/app');
+    const app = createApp({ db, now: () => new Date(), mailer: async () => {}, adminEmails: [], appUrl: 'https://w.es', secureCookie: true,
+      version: { commit: 'abcdef1234567890', deploymentId: 'dpl_x', env: 'production' } });
+    const v = await app(new Request('https://w.es/api/version'));
+    expect(await v.json()).toEqual({ commit: 'abcdef1234567890', short: 'abcdef1', deploymentId: 'dpl_x', env: 'production' });
+    expect(v.headers.get('x-app-version')).toBe('abcdef1234567890');
+    for (const p of ['/api/config', '/api/me', '/api/no-existe']) {
+      expect((await app(new Request('https://w.es' + p))).headers.get('x-app-version')).toBe('abcdef1234567890');
+    }
+    const { call } = await setup();
+    expect((await call('GET', '/version')).body.commit).toBe('dev');
+  });
+});
+
 describe('metadatos para compartir (Open Graph)', () => {
   it('/og/join/:código inyecta título de la liga (escapado) en el index.html', async () => {
     const { call, login, db } = await setup();

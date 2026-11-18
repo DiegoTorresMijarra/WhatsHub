@@ -90,6 +90,10 @@ ion-segment-button { --indicator-color: var(--wh-card); --color: var(--wh-muted)
 ion-alert { --background: var(--wh-card); }
 ion-alert .alert-title { font-family: 'Fraunces Variable', Georgia, serif !important; font-weight: 500 !important; font-size: 20px !important; }
 ion-toast { --border-radius: 12px; --background: var(--wh-ink); --color: #fff; font-weight: 500; }
+ion-toast::part(header) { font-weight: 600; }
+ion-toast.wh-update-toast::part(button) {
+  color: var(--wh-ink); background: #fff; border-radius: 10px; font-weight: 700; padding: 0 14px; margin-right: 6px; min-height: 34px;
+}
 ion-input.wh-input, ion-textarea.wh-input {
   --background: var(--wh-card); --border-color: var(--wh-line-strong); --border-radius: 12px;
   --highlight-color-focused: var(--wh-ink); --padding-start: 14px; --padding-end: 14px;
