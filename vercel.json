@@ -1,3 +1,6 @@
 {
-  "functions": { "api/[...path].ts": { "maxDuration": 15 } }
+  "buildCommand": "npm --prefix app ci && npm --prefix app run build",
+  "outputDirectory": "app/dist/app/browser",
+  "functions": { "api/[...path].ts": { "maxDuration": 15 } },
+  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
 }
