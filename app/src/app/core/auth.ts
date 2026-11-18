@@ -49,12 +49,10 @@ export class Auth {
     }
     const code = localStorage.getItem(JOIN_KEY);
     if (code) {
+      // No se une automáticamente: se vuelve a la invitación para que confirme.
       localStorage.removeItem(JOIN_KEY);
-      try {
-        const r = await this.api.post<{ league: { id: string } }>('/leagues/join', { code });
-        await this.router.navigate(['/liga', r.league.id], { replaceUrl: true });
-        return;
-      } catch { /* código inválido: seguimos al inicio */ }
+      await this.router.navigate(['/join', code], { replaceUrl: true });
+      return;
     }
     await this.router.navigate(['/inicio'], { replaceUrl: true });
   }

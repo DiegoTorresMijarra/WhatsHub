@@ -103,6 +103,11 @@ Sin `BREVO_API_KEY` el email se imprime en consola. Para enviarlo de verdad:
 1. **Lista de partidos**: ya cargada desde el CIS 3584 (16 partidos ≥0,2 % + Otros). Los `candidate` vacíos están por confirmar. Para cambiarla, edita `db/seed/parties.csv` (columnas `id,short_name,name,candidate,cis_pct,sort,is_other`; debe haber una fila `Otros` con `is_other=true`). Luego `npm run seed`. **Se rechaza si ya hay porras guardadas** (la lista queda congelada).
 2. **Hora de cierre**: por defecto `2026-11-29T19:00:00Z` (20:00 CET). Se guarda en la tabla `settings` (`closes_at`).
 
+## Invitaciones y enlaces compartidos
+- El enlace de invitación (`/join/CÓDIGO`) muestra la liga («Te estás uniendo a la liga…», creador, participantes, si es pública) y pide confirmación con **Unirme**. Si no hay sesión, pide entrar y vuelve a la confirmación.
+- SEO y vista previa en WhatsApp/Telegram/X/Facebook: `index.html` lleva `description`, Open Graph y Twitter Card con `og.png` (1200×630). Para `/join/CÓDIGO`, Vercel reescribe a `/api/og/join/CÓDIGO`, que devuelve el mismo `index.html` con título y descripción de la liga («Únete a «Amigos del 29N»…»). Las URLs absolutas salen de `APP_URL`. Si cambias de dominio, actualiza también las de `app/src/index.html`.
+- WhatsApp cachea las vistas previas: si un enlace ya se compartió antes del cambio, puede tardar en actualizarse.
+
 ## Panel de administración
 Entra con un email de `ADMIN_EMAILS` → **Perfil → Panel de administración** (`/admin`):
 

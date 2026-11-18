@@ -168,6 +168,21 @@ describe('ligas y visibilidad', () => {
     const ls = (await call('GET', '/leagues', { cookie: b })).body.leagues;
     expect(ls.find((l: any) => l.id === pub.id).publicPredictions).toBe(true);
   });
+  it('vista previa de invitación: sin sesión, sin emails; con sesión indica si ya es miembro', async () => {
+    const { call, login } = await setup();
+    const a = await login('a@x.es');
+    const b = await login('b@x.es');
+    await call('PATCH', '/me', { cookie: a, body: { displayName: 'Ana' } });
+    const { id, inviteCode } = (await call('POST', '/leagues', { cookie: a, body: { name: 'Amigos', publicPredictions: true } })).body.league;
+    const anon = await call('GET', `/leagues/preview/${inviteCode.toLowerCase()}`);
+    expect(anon.status).toBe(200);
+    expect(anon.body).toMatchObject({ loggedIn: false, isMember: false, league: { name: 'Amigos', ownerName: 'Ana', memberCount: 1, publicPredictions: true } });
+    expect(JSON.stringify(anon.body)).not.toMatch(/@|leagueId/);
+    expect((await call('GET', `/leagues/preview/${inviteCode}`, { cookie: b })).body).toMatchObject({ loggedIn: true, isMember: false });
+    expect((await call('GET', `/leagues/preview/${inviteCode}`, { cookie: a })).body).toMatchObject({ isMember: true, leagueId: id });
+    expect((await call('GET', '/leagues/preview/NOEXISTE')).status).toBe(404);
+    expect((await call('GET', '/leagues/preview/x%3Cy')).status).toBe(404);
+  });
   it('no miembros no ven la liga', async () => {
     const { call, login } = await setup();
     const a = await login('a@x.es');
@@ -215,6 +230,31 @@ describe('ligas y visibilidad', () => {
     const { id } = (await call('POST', '/leagues', { cookie: a, body: { name: 'Liga' } })).body.league;
     await call('DELETE', `/leagues/${id}/members/me`, { cookie: a });
     expect((await db.query('SELECT 1 FROM leagues'))).toHaveLength(0);
+  });
+});
+
+describe('metadatos para compartir (Open Graph)', () => {
+  it('/og/join/:código inyecta título de la liga (escapado) en el index.html', async () => {
+    const { call, login, db } = await setup();
+    const a = await login('a@x.es');
+    const { inviteCode } = (await call('POST', '/leagues', { cookie: a, body: { name: 'Los <b>"cracks"</b>' } })).body.league;
+    const { createApp } = await import('../_lib/app');
+    const index = '<!doctype html><html><head><title>X</title><meta name="description" content="old" /><meta property="og:title" content="old" /></head><body><app-root></app-root></body></html>';
+    const app = createApp({ db, now: () => new Date('2026-11-20T10:00:00Z'), mailer: async () => {}, adminEmails: [], appUrl: 'https://w.es', secureCookie: true, indexHtml: async () => index });
+    const res = await app(new Request(`https://w.es/api/og/join/${inviteCode}`));
+    const html = await res.text();
+    expect(res.headers.get('content-type')).toMatch(/text\/html/);
+    expect(html).toContain('<meta property="og:title" content="Únete a «Los &lt;b&gt;&quot;cracks&quot;&lt;/b&gt;» · WhatsHub" />');
+    expect(html).toContain(`<meta property="og:url" content="https://w.es/join/${inviteCode}" />`);
+    expect(html).toContain('<meta property="og:image" content="https://w.es/og.png" />');
+    expect(html).not.toContain('content="old"');
+    expect(html.match(/<title>/g)).toHaveLength(1);
+    expect(html).toContain('<app-root></app-root>');
+    // sin index.html disponible → página mínima que salta a la SPA
+    const bare = createApp({ db, now: () => new Date(), mailer: async () => {}, adminEmails: [], appUrl: 'https://w.es', secureCookie: true });
+    const fb = await (await bare(new Request(`https://w.es/api/og/join/${inviteCode}`))).text();
+    expect(fb).toContain(`url=/unirse/${inviteCode}`);
+    expect(fb).toContain('og:title');
   });
 });
 

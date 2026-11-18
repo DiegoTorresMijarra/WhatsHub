@@ -12,6 +12,10 @@
       "destination": "/api/handler?__p=:path"
     },
     {
+      "source": "/join/:code",
+      "destination": "/api/handler?__p=og/join/:code"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }

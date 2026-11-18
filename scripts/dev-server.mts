@@ -35,6 +35,7 @@ const mails: Record<string, string> = {};
 const htmls: Record<string, string> = {};
 const app = createApp({
   db, now: () => now, adminEmails: ADMINS, appUrl: `http://localhost:${PORT}`, secureCookie: false,
+  indexHtml: async () => readFileSync(join(ROOT, 'index.html'), 'utf8'),
   mailer: async (to, _s, text, html) => { mails[to] = text; if (html) htmls[to] = html; console.log(`[mail] ${to}\n${text}\n`); },
 });
 
@@ -59,6 +60,14 @@ createServer(async (req, res) => {
     const r = await app(new Request(url, { method: req.method, headers, body }));
     res.writeHead(r.status, Object.fromEntries(r.headers));
     res.end(Buffer.from(await r.arrayBuffer()));
+    return;
+  }
+  // Igual que el rewrite de Vercel: las invitaciones se sirven con metadatos Open Graph de la liga.
+  const inv = url.pathname.match(/^\/join\/([^/]+)$/);
+  if (inv && req.method === 'GET') {
+    const r = await app(new Request(new URL(`/api/og/join/${inv[1]}`, url), { headers: { cookie: req.headers.cookie ?? '' } }));
+    res.writeHead(r.status, Object.fromEntries(r.headers));
+    res.end(await r.text());
     return;
   }
   let f = join(ROOT, url.pathname);

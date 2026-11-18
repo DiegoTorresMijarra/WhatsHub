@@ -8,6 +8,8 @@ export interface Deps {
   adminEmails: string[];
   appUrl: string;
   secureCookie: boolean;
+  /** index.html de la SPA (para inyectar metadatos Open Graph en los enlaces de invitación). */
+  indexHtml?: () => Promise<string>;
 }
 
 export interface BrevoOptions {

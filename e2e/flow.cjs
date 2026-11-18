@@ -18,6 +18,12 @@ async function newUser(b, name, viewport = { width: 390, height: 844 }) {
 }
 async function login(page, email, name, path = '/') {
   await page.goto(BASE + path);
+  if (path.startsWith('/join/')) {
+    // Invitación sin sesión: se ve la liga y se pide entrar.
+    await page.waitForSelector('[data-login]'); await sleep(400);
+    await page.screenshot({ path: `${out}/e7a-invitacion-sin-sesion.png` });
+    await page.click('[data-login]');
+  }
   await page.waitForSelector('page-login');
   await page.fill('input[name=email]', email); await sleep(200);
   await page.click('ion-button[type=submit]');
@@ -93,6 +99,9 @@ async function fillPorra(page, seats, cand, supporters, planB) {
 
   step('B: entra por enlace de invitación (login + nombre a mitad)');
   await login(B, 'marta@x.es', 'Marta', `/join/${code}`);
+  await B.waitForSelector('text=Te estás uniendo a la liga', { timeout: 15000 }); await sleep(400);
+  await B.screenshot({ path: `${out}/e7b-confirmar-union.png` });
+  await B.click('[data-join]');
   await B.waitForSelector('[data-invite]', { timeout: 15000 });
   await B.goto(BASE + '/porra'); await B.waitForSelector('text=Reparto de escaños'); await sleep(500);
   await B.goto(BASE + '/ajustes'); await B.waitForSelector('button[data-party=pp]'); await sleep(300);
@@ -108,7 +117,8 @@ async function fillPorra(page, seats, cand, supporters, planB) {
   await B.screenshot({ path: `${out}/e6a-crear-publica.png` });
   await B.click('form ion-button[type=submit]'); await B.waitForSelector('[data-invite]'); await sleep(400);
   const pubCode = (await active(B).locator('[data-invite]').innerText()).trim();
-  await A.goto(BASE + `/join/${pubCode}`); await A.waitForSelector('text=porras públicas'); await sleep(500);
+  await A.goto(BASE + `/join/${pubCode}`); await A.waitForSelector('[data-join]'); await sleep(300);
+  await A.click('[data-join]'); await A.waitForSelector('text=porras públicas'); await sleep(500);
   await A.screenshot({ path: `${out}/e6b-liga-publica.png` });
   await A.click('.wh-row:has-text("Marta")'); await A.waitForSelector('text=Los puntos llegarán tras el cierre'); await sleep(500);
   await A.screenshot({ path: `${out}/e6c-porra-publica.png` });
@@ -119,6 +129,10 @@ async function fillPorra(page, seats, cand, supporters, planB) {
   const txt = await active(B).locator('ion-content').innerText();
   if (/Escaños \d/.test(txt)) throw new Error('FUGA: se ven puntos antes del cierre');
   await B.screenshot({ path: `${out}/e6-antes-cierre.png` });
+
+  step('metadatos OG del enlace de invitación');
+  const ogHtml = await (await fetch(`${BASE}/join/${code}`)).text();
+  if (!ogHtml.includes('Únete a «Amigos del 29N»') || !ogHtml.includes('<app-root')) throw new Error('Sin metadatos OG en /join');
 
   step('admin: panel');
   await login(admin, 'admin@x.es', 'Admin');

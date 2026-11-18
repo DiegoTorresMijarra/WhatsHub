@@ -5,6 +5,8 @@ export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./pages/login').then((m) => m.LoginPage) },
   { path: 'auth/verify', loadComponent: () => import('./pages/verify').then((m) => m.VerifyPage) },
   { path: 'join/:code', loadComponent: () => import('./pages/join').then((m) => m.JoinPage) },
+  // Alias usado por la página de respaldo de metadatos (api/_lib/og.ts).
+  { path: 'unirse/:code', loadComponent: () => import('./pages/join').then((m) => m.JoinPage) },
   { path: 'bienvenida', canActivate: [sessionGuard], loadComponent: () => import('./pages/welcome').then((m) => m.WelcomePage) },
   {
     path: '',

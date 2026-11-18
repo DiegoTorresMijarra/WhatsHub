@@ -5,6 +5,7 @@ import type { Plan, SeatMap } from '../../shared/types';
 import { newCode, newToken, requireAdmin, requireUser, createSession, sessionCookie, sha256, TOKEN_TTL_MS, getUser } from './auth';
 import { parseCsv } from './csv';
 import { magicLinkEmail } from './emails';
+import { fallbackPage, injectMeta } from './og';
 import type { Deps } from './deps';
 import { HttpError, json, readJson, str } from './http';
 import { parsePrediction } from './parse';
@@ -161,6 +162,55 @@ route('POST', '/leagues', async (req, _m, d) => {
     }
   }
   throw new HttpError(500, 'No se pudo generar el código');
+});
+
+const INVITE_RE = /^[A-Z0-9]{4,20}$/;
+
+async function leagueByCode(d: Deps, raw: string) {
+  const code = raw.trim().toUpperCase();
+  if (!INVITE_RE.test(code)) return null;
+  const r = await d.db.query(
+    `SELECT l.id, l.name, l.invite_code, l.public_predictions, o.display_name AS owner_name, o.email AS owner_email,
+            (SELECT count(*)::int FROM league_members x WHERE x.league_id = l.id) AS member_count
+     FROM leagues l JOIN users o ON o.id = l.owner_id WHERE l.invite_code = $1`, [code]);
+  return r[0] ?? null;
+}
+
+/** Vista previa de una invitación (sin sesión: el código ya es el secreto). No revela emails ni el id. */
+route('GET', '/leagues/preview/:code', async (req, [code], d) => {
+  const l = await leagueByCode(d, code);
+  if (!l) throw new HttpError(404, 'Código de liga no válido');
+  const u = await getUser(d, req);
+  const member = u
+    ? !!(await d.db.query('SELECT 1 FROM league_members WHERE league_id = $1 AND user_id = $2', [l.id, u.id]))[0]
+    : false;
+  return json({
+    league: {
+      name: l.name, inviteCode: l.invite_code, memberCount: l.member_count, publicPredictions: l.public_predictions,
+      ownerName: l.owner_name ?? l.owner_email.split('@')[0],
+    },
+    loggedIn: !!u, isMember: member, ...(member ? { leagueId: l.id } : {}),
+  });
+});
+
+/** HTML de /join/:código con metadatos de la liga para la vista previa en WhatsApp/RRSS. */
+route('GET', '/og/join/:code', async (_req, [code], d) => {
+  const l = await leagueByCode(d, code);
+  const base = d.appUrl.replace(/\/$/, '');
+  const meta = l
+    ? {
+        title: `Únete a «${l.name}» · WhatsHub`,
+        description: `${l.owner_name ?? 'Un amigo'} te invita a su liga de la porra del 29N. Reparte los 350 escaños, apuesta por el pacto y compite en la clasificación.`,
+        url: `${base}/join/${l.invite_code}`, image: `${base}/og.png`,
+      }
+    : { title: 'WhatsHub · La porra del 29N', description: 'La porra de las elecciones generales del 29N con tus amigos.', url: base, image: `${base}/og.png` };
+  const headers = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=0, s-maxage=300' };
+  try {
+    if (!d.indexHtml) throw new Error('sin index');
+    return new Response(injectMeta(await d.indexHtml(), meta), { headers });
+  } catch {
+    return new Response(fallbackPage(meta, `/unirse/${encodeURIComponent(code.toUpperCase())}`), { headers });
+  }
 });
 
 route('POST', '/leagues/join', async (req, _m, d) => {
