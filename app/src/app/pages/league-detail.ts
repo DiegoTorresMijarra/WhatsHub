@@ -32,7 +32,9 @@ import { initials } from '../core/parties';
             </div>
           </div>
 
-          @if (!v.closed) {
+          @if (!v.closed && v.league.publicPredictions) {
+            <div class="wh-notice"><ion-icon name="globe-outline" /><span>Liga con <b>porras públicas</b>: toca un participante para ver su porra. La clasificación llega al cierre ({{ time(v.closesAt) }}).</span></div>
+          } @else if (!v.closed) {
             <div class="wh-notice"><ion-icon name="lock-closed-outline" /><span>Las porras se revelan al cierre ({{ time(v.closesAt) }}). Hasta entonces solo ves quién ha rellenado la suya.</span></div>
           } @else if (v.resultsLoaded && !v.resultsLoaded.seats) {
             <div class="wh-notice"><ion-icon name="time-outline" />Esperando los resultados oficiales para puntuar.</div>
@@ -47,7 +49,7 @@ import { initials } from '../core/parties';
             </div>
             <div class="wh-card overflow-hidden">
               @for (m of v.members; track m.userId) {
-                <div class="wh-row" [class.wh-row-link]="v.closed && m.hasPrediction" (click)="open(m.userId, v.closed && m.hasPrediction)"
+                <div class="wh-row" [class.wh-row-link]="canView(m.hasPrediction)" (click)="open(m.userId, canView(m.hasPrediction))"
                      [style.background]="m.userId === me() ? '#fbfaf6' : null">
                   @if (v.closed && m.position) {
                     <span class="wh-display wh-num w-7 shrink-0 text-center text-lg"
@@ -65,6 +67,9 @@ import { initials } from '../core/parties';
                     <ion-icon name="chevron-forward" class="wh-muted" />
                   } @else if (!m.hasPrediction) {
                     <span class="wh-pill">Sin porra</span>
+                  } @else if (v.league.publicPredictions) {
+                    <span class="wh-pill wh-pill-ok"><ion-icon name="eye-outline" />Ver porra</span>
+                    <ion-icon name="chevron-forward" class="wh-muted" />
                   } @else {
                     <span class="wh-pill wh-pill-ok"><ion-icon name="checkmark" />Lista</span>
                   }
@@ -99,6 +104,8 @@ export class LeagueDetailPage implements OnInit {
     try { this.view.set(await this.api.get<LeagueView>(`/leagues/${this.id}`)); }
     catch (e) { this.error.set(e instanceof ApiError ? e.message : 'Error de red'); }
   }
+
+  canView(has: boolean) { const v = this.view(); return !!v && has && (v.closed || v.league.publicPredictions); }
 
   open(userId: string, can: boolean) { if (can) void this.router.navigate(['/liga', this.id, 'porra', userId]); }
 

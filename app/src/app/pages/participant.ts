@@ -19,11 +19,15 @@ import { Hemicycle } from '../ui/hemicycle';
     <ion-content>
       @if (data(); as d) {
         <div class="wh-page">
+          @if (!d.score) {
+            <div class="wh-notice"><ion-icon name="globe-outline" />Porra visible porque la liga es pública. Los puntos llegarán tras el cierre.</div>
+          } @else {
           <div class="wh-card grid grid-cols-3 divide-x divide-[color:var(--wh-line)] py-4 text-center">
             <div><div class="wh-stat-label">Escaños</div><div class="wh-stat-value mt-1.5">{{ d.score.seats }}</div></div>
             <div><div class="wh-stat-label">Pacto</div><div class="wh-stat-value mt-1.5">{{ d.score.pact }}</div></div>
             <div><div class="wh-stat-label">Total</div><div class="wh-stat-value mt-1.5" style="color: var(--wh-accent)">{{ d.score.total }}</div></div>
           </div>
+          }
 
           <section class="wh-card wh-card-pad">
             <div class="wh-eyebrow mb-3">Reparto</div>
@@ -64,7 +68,7 @@ export class ParticipantPage implements OnInit {
   color = partyColor;
   private api = inject(Api);
   private route = inject(ActivatedRoute);
-  data = signal<{ user: { displayName: string }; prediction: Prediction; score: Score } | null>(null);
+  data = signal<{ user: { displayName: string }; prediction: Prediction; score: Score | null } | null>(null);
   parties = signal<Party[]>([]);
   error = signal('');
   plans = computed(() => {

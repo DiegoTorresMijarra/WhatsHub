@@ -62,8 +62,9 @@ async function fillPorra(page, seats, cand, supporters, planB) {
 
   step('A: crear liga');
   await A.click('ion-tab-button[tab=ligas]'); await A.waitForSelector('text=Crear liga'); await sleep(400);
-  await A.click('ion-button:has-text("Crear liga")'); await A.fill('ion-alert input', 'Amigos del 29N');
-  await A.click('ion-alert button:has-text("Crear")');
+  await A.click('ion-button:has-text("Crear liga")'); await A.fill('input[name=leagueName]', 'Amigos del 29N'); await sleep(200);
+  await A.screenshot({ path: `${out}/e2a-crear-liga.png` });
+  await A.click('form ion-button[type=submit]');
   await A.waitForSelector('[data-invite]'); await sleep(500);
   const code = (await A.locator('[data-invite]').innerText()).trim();
   step('código de liga: ' + code);
@@ -90,6 +91,18 @@ async function fillPorra(page, seats, cand, supporters, planB) {
   await B.goto(BASE + '/porra'); await B.waitForSelector('text=Reparto de escaños'); await sleep(500);
   await fillPorra(B, [150, 100, 55, 45], 'PP', ['Vox']);
   await B.click('ion-button:has-text("Guardar porra")'); await B.waitForSelector('text=Así queda el Congreso'); step('porra B guardada');
+
+  step('liga pública: B la crea, A se une y ve la porra de B antes del cierre');
+  await B.goto(BASE + '/ligas'); await B.waitForSelector('text=Crear liga'); await sleep(400);
+  await B.click('ion-button:has-text("Crear liga")'); await B.fill('input[name=leagueName]', 'Abierta'); await sleep(200);
+  await B.click('ion-toggle[name=leaguePublic]'); await sleep(300);
+  await B.screenshot({ path: `${out}/e6a-crear-publica.png` });
+  await B.click('form ion-button[type=submit]'); await B.waitForSelector('[data-invite]'); await sleep(400);
+  const pubCode = (await active(B).locator('[data-invite]').innerText()).trim();
+  await A.goto(BASE + `/join/${pubCode}`); await A.waitForSelector('text=porras públicas'); await sleep(500);
+  await A.screenshot({ path: `${out}/e6b-liga-publica.png` });
+  await A.click('.wh-row:has-text("Marta")'); await A.waitForSelector('text=Los puntos llegarán tras el cierre'); await sleep(500);
+  await A.screenshot({ path: `${out}/e6c-porra-publica.png` });
 
   step('antes del cierre: B no ve la porra de A');
   await B.goto(BASE + `/ligas`); await B.waitForSelector('text=Amigos del 29N'); await B.click('text=Amigos del 29N');

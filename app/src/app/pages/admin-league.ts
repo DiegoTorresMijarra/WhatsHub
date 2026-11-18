@@ -7,7 +7,7 @@ import { Score } from '../core/models';
 import { initials } from '../core/parties';
 
 interface View {
-  league: { id: string; name: string; inviteCode: string; createdAt: string };
+  league: { id: string; name: string; inviteCode: string; createdAt: string; publicPredictions: boolean };
   closed: boolean;
   members: {
     userId: string; email: string; displayName: string; isOwner: boolean; joinedAt: string;
@@ -33,7 +33,7 @@ interface View {
             <div><div class="wh-stat-label">Participantes</div><div class="wh-stat-value mt-1.5">{{ d.members.length }}</div></div>
             <div><div class="wh-stat-label">Con porra</div><div class="wh-stat-value mt-1.5">{{ withPred() }}</div></div>
           </div>
-          <div class="wh-muted text-[13px]">Creada el {{ short(d.league.createdAt) }}. {{ d.closed ? 'Porra cerrada: se muestran las puntuaciones.' : 'Antes del cierre no se muestra el contenido de las porras.' }}</div>
+          <div class="wh-muted text-[13px]">Creada el {{ short(d.league.createdAt) }} · porras {{ d.league.publicPredictions ? 'públicas' : 'privadas hasta el cierre' }}. {{ d.closed ? 'Porra cerrada: se muestran las puntuaciones.' : 'Antes del cierre no se muestra el contenido de las porras.' }}</div>
           <div class="wh-card overflow-hidden">
             @for (m of d.members; track m.userId) {
               <div class="wh-row py-3.5">

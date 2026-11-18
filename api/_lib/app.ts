@@ -129,16 +129,19 @@ route('PUT', '/prediction', async (req, _m, d) => {
 // ───────── Ligas ─────────
 route('POST', '/leagues', async (req, _m, d) => {
   const u = await requireUser(d, req);
-  const name = str((await readJson(req)).name, 'name', 2, 60);
+  const body = await readJson(req);
+  const name = str(body.name, 'name', 2, 60);
+  const publicPredictions = body.publicPredictions === true;
   for (let i = 0; i < 5; i++) {
     const code = newInvite();
     const r = await d.db.query(
-      'INSERT INTO leagues(name, invite_code, owner_id) VALUES ($1,$2,$3) ON CONFLICT (invite_code) DO NOTHING RETURNING id, name, invite_code',
-      [name, code, u.id],
+      `INSERT INTO leagues(name, invite_code, owner_id, public_predictions) VALUES ($1,$2,$3,$4)
+       ON CONFLICT (invite_code) DO NOTHING RETURNING id, name, invite_code, public_predictions`,
+      [name, code, u.id, publicPredictions],
     );
     if (r[0]) {
       await d.db.query('INSERT INTO league_members(league_id, user_id) VALUES ($1,$2)', [r[0].id, u.id]);
-      return json({ league: { id: r[0].id, name: r[0].name, inviteCode: r[0].invite_code } }, 201);
+      return json({ league: { id: r[0].id, name: r[0].name, inviteCode: r[0].invite_code, publicPredictions: r[0].public_predictions } }, 201);
     }
   }
   throw new HttpError(500, 'No se pudo generar el código');
@@ -156,18 +159,18 @@ route('POST', '/leagues/join', async (req, _m, d) => {
 route('GET', '/leagues', async (req, _m, d) => {
   const u = await requireUser(d, req);
   const rows = await d.db.query(
-    `SELECT l.id, l.name, l.invite_code, l.owner_id,
+    `SELECT l.id, l.name, l.invite_code, l.owner_id, l.public_predictions,
             (SELECT count(*)::int FROM league_members x WHERE x.league_id = l.id) AS member_count
      FROM leagues l JOIN league_members m ON m.league_id = l.id WHERE m.user_id = $1 ORDER BY l.created_at`,
     [u.id],
   );
-  return json({ leagues: rows.map((r) => ({ id: r.id, name: r.name, inviteCode: r.invite_code, memberCount: r.member_count, isOwner: r.owner_id === u.id })) });
+  return json({ leagues: rows.map((r) => ({ id: r.id, name: r.name, inviteCode: r.invite_code, memberCount: r.member_count, isOwner: r.owner_id === u.id, publicPredictions: r.public_predictions })) });
 });
 
 async function memberLeague(d: Deps, userId: string, leagueId: string) {
   if (!UUID.test(leagueId)) throw new HttpError(404, 'Liga no encontrada');
   const r = await d.db.query(
-    `SELECT l.id, l.name, l.invite_code FROM leagues l JOIN league_members m ON m.league_id = l.id
+    `SELECT l.id, l.name, l.invite_code, l.public_predictions FROM leagues l JOIN league_members m ON m.league_id = l.id
      WHERE l.id = $1 AND m.user_id = $2`, [leagueId, userId]);
   if (!r[0]) throw new HttpError(404, 'Liga no encontrada');
   return r[0];
@@ -187,9 +190,10 @@ route('GET', '/leagues/:id', async (req, [id], d) => {
   const base = members.map((m) => ({
     userId: m.id, displayName: m.display_name ?? m.email.split('@')[0], hasPrediction: preds.has(m.id),
   }));
-  const head = { id: league.id, name: league.name, inviteCode: league.invite_code };
+  const head = { id: league.id, name: league.name, inviteCode: league.invite_code, publicPredictions: league.public_predictions };
   if (!closed) {
-    // Antes del cierre no se revela nada de las porras: solo quién ha rellenado la suya.
+    // Antes del cierre no hay puntos. En ligas privadas tampoco se revela nada de las porras (solo quién la ha
+    // rellenado); en las públicas, cada porra se consulta aparte en /predictions/:userId.
     base.sort((a, b) => a.displayName.localeCompare(b.displayName));
     return json({ league: head, closed, closesAt: closesAt.toISOString(), members: base });
   }
@@ -206,8 +210,9 @@ route('GET', '/leagues/:id', async (req, [id], d) => {
 
 route('GET', '/leagues/:id/predictions/:userId', async (req, [id, userId], d) => {
   const u = await requireUser(d, req);
-  await memberLeague(d, u.id, id);
-  if (!(await isClosed(d))) throw new HttpError(403, 'Las porras se verán tras el cierre');
+  const league = await memberLeague(d, u.id, id);
+  const closed = await isClosed(d);
+  if (!closed && !league.public_predictions) throw new HttpError(403, 'Las porras se verán tras el cierre');
   if (!UUID.test(userId)) throw new HttpError(404, 'Participante no encontrado');
   const target = await d.db.query(
     `SELECT u.display_name, u.email FROM league_members m JOIN users u ON u.id = m.user_id
@@ -217,7 +222,8 @@ route('GET', '/leagues/:id/predictions/:userId', async (req, [id, userId], d) =>
   if (!pred) throw new HttpError(404, 'Este participante no ha hecho porra');
   return json({
     user: { id: userId, displayName: target[0].display_name ?? target[0].email.split('@')[0] },
-    prediction: pred, score: scorePrediction(pred, await loadResults(d.db)),
+    // Antes del cierre (liga pública) se ve la porra, pero aún no hay puntuación.
+    prediction: pred, score: closed ? scorePrediction(pred, await loadResults(d.db)) : null,
   });
 });
 
@@ -350,7 +356,7 @@ route('GET', '/admin/overview', async (req, _m, d) => {
 route('GET', '/admin/leagues', async (req, _m, d) => {
   await requireAdmin(d, req);
   const rows = await d.db.query(
-    `SELECT l.id, l.name, l.invite_code, l.created_at, o.email AS owner_email, o.display_name AS owner_name,
+    `SELECT l.id, l.name, l.invite_code, l.created_at, l.public_predictions, o.email AS owner_email, o.display_name AS owner_name,
             count(m.user_id)::int AS member_count, count(p.user_id)::int AS prediction_count
      FROM leagues l JOIN users o ON o.id = l.owner_id
      LEFT JOIN league_members m ON m.league_id = l.id
@@ -359,7 +365,7 @@ route('GET', '/admin/leagues', async (req, _m, d) => {
   return json({
     leagues: rows.map((r) => ({
       id: r.id, name: r.name, inviteCode: r.invite_code, createdAt: new Date(r.created_at).toISOString(),
-      owner: { email: r.owner_email, displayName: r.owner_name ?? r.owner_email.split('@')[0] },
+      publicPredictions: r.public_predictions, owner: { email: r.owner_email, displayName: r.owner_name ?? r.owner_email.split('@')[0] },
       memberCount: r.member_count, predictionCount: r.prediction_count,
     })),
   });
@@ -369,7 +375,7 @@ route('GET', '/admin/leagues/:id', async (req, [id], d) => {
   await requireAdmin(d, req);
   if (!UUID.test(id)) throw new HttpError(404, 'Liga no encontrada');
   const l = await d.db.query(
-    `SELECT l.id, l.name, l.invite_code, l.created_at, l.owner_id FROM leagues l WHERE l.id = $1`, [id]);
+    `SELECT l.id, l.name, l.invite_code, l.created_at, l.owner_id, l.public_predictions FROM leagues l WHERE l.id = $1`, [id]);
   if (!l[0]) throw new HttpError(404, 'Liga no encontrada');
   const [closesAt, members] = await Promise.all([
     getClosesAt(d.db),
@@ -382,7 +388,10 @@ route('GET', '/admin/leagues/:id', async (req, [id], d) => {
   const preds = closed ? await loadPredictions(d.db, members.map((m) => m.id)) : new Map();
   const results = closed ? await loadResults(d.db) : null;
   return json({
-    league: { id: l[0].id, name: l[0].name, inviteCode: l[0].invite_code, createdAt: new Date(l[0].created_at).toISOString() },
+    league: {
+      id: l[0].id, name: l[0].name, inviteCode: l[0].invite_code, createdAt: new Date(l[0].created_at).toISOString(),
+      publicPredictions: l[0].public_predictions,
+    },
     closed,
     members: members.map((m) => ({
       userId: m.id, email: m.email, displayName: m.display_name ?? m.email.split('@')[0],

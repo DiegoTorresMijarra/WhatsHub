@@ -124,6 +124,28 @@ describe('ligas y visibilidad', () => {
     const uid = view.body.members[0].userId;
     expect((await call('GET', `/leagues/${id}/predictions/${uid}`, { cookie: b })).status).toBe(403);
   });
+  it('liga pública: se ven las porras antes del cierre (sin puntos); privada no', async () => {
+    const { call, login } = await setup();
+    const a = await login('a@x.es');
+    const b = await login('b@x.es');
+    const pub = (await call('POST', '/leagues', { cookie: a, body: { name: 'Pública', publicPredictions: true } })).body.league;
+    const priv = (await call('POST', '/leagues', { cookie: a, body: { name: 'Privada' } })).body.league;
+    expect(pub.publicPredictions).toBe(true);
+    expect(priv.publicPredictions).toBe(false);
+    for (const l of [pub, priv]) await call('POST', '/leagues/join', { cookie: b, body: { code: l.inviteCode } });
+    await call('PUT', '/prediction', { cookie: a, body: goodPrediction });
+    const aId = (await call('GET', '/me', { cookie: a })).body.user.id;
+    const view = (await call('GET', `/leagues/${pub.id}`, { cookie: b })).body;
+    expect(view.league.publicPredictions).toBe(true);
+    expect(JSON.stringify(view)).not.toMatch(/"total"|"seats"/);
+    const pr = await call('GET', `/leagues/${pub.id}/predictions/${aId}`, { cookie: b });
+    expect(pr.status).toBe(200);
+    expect(pr.body.prediction.seats.psoe).toBe(140);
+    expect(pr.body.score).toBeNull();
+    expect((await call('GET', `/leagues/${priv.id}/predictions/${aId}`, { cookie: b })).status).toBe(403);
+    const ls = (await call('GET', '/leagues', { cookie: b })).body.leagues;
+    expect(ls.find((l: any) => l.id === pub.id).publicPredictions).toBe(true);
+  });
   it('no miembros no ven la liga', async () => {
     const { call, login } = await setup();
     const a = await login('a@x.es');

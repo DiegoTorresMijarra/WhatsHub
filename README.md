@@ -114,7 +114,8 @@ Entra con un email de `ADMIN_EMAILS` → **Perfil → Panel de administración**
 ## Reglas de la porra
 - Los escaños deben sumar 350.
 - Plan A y Plan B deben ser alternativas reales: no pueden ser idénticos ni *compatibles* (si los dos son de gobierno, ningún bloque —candidato + apoyos— puede contener al otro).
-- Al entrar por primera vez se pide un nombre visible (columna `users.name_confirmed`). **Tras actualizar, aplica `npm run migrate`** en bases existentes para crear esa columna.
+- Al crear una liga se puede marcar **Porras públicas**: sus miembros ven las porras de los demás desde el principio (la puntuación sigue llegando al cierre). No se puede cambiar después (columna `leagues.public_predictions`).
+- Al entrar por primera vez se pide un nombre visible (columna `users.name_confirmed`). **Tras actualizar, aplica `npm run migrate`** en bases existentes para crear las columnas nuevas.
 
 - **Escaños**: cabecera `party,seats`, un partido por fila (por `id` o nombre corto); lo que no esté en la lista va en «Otros»; debe sumar 350.
   ```

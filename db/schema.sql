@@ -68,6 +68,8 @@ CREATE TABLE IF NOT EXISTS leagues (
   owner_id uuid NOT NULL REFERENCES users(id),
   created_at timestamptz NOT NULL DEFAULT now()
 );
+-- public_predictions: los miembros ven las porras de los demás desde el principio (no solo tras el cierre).
+ALTER TABLE leagues ADD COLUMN IF NOT EXISTS public_predictions boolean NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS league_members (
   league_id uuid REFERENCES leagues(id) ON DELETE CASCADE,
   user_id uuid REFERENCES users(id) ON DELETE CASCADE,
