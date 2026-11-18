@@ -7,7 +7,7 @@ export interface Member {
   seats?: number; pact?: number; total?: number; position?: number;
 }
 export interface LeagueView {
-  league: { id: string; name: string; inviteCode: string; publicPredictions: boolean };
+  league: { id: string; name: string; inviteCode: string; publicPredictions: boolean; isOwner: boolean };
   closed: boolean; closesAt: string;
   resultsLoaded?: { seats: boolean; pact: boolean };
   members: Member[];

@@ -41,7 +41,7 @@ import { LeagueSummary } from '../core/models';
               </div>
               <ion-toggle name="leaguePublic" [(ngModel)]="newPublic" aria-label="Porras públicas" />
             </div>
-            <div class="wh-muted -mt-1 text-[12px]">Esta opción no se puede cambiar después de crear la liga.</div>
+            <div class="wh-muted -mt-1 text-[12px]">Como creador podrás cambiarlo después desde la página de la liga.</div>
             <div class="flex justify-end gap-2">
               <ion-button fill="clear" color="medium" (click)="creating.set(false)">Cancelar</ion-button>
               <ion-button type="submit" [disabled]="newName.trim().length < 2 || busy()">Crear liga</ion-button>

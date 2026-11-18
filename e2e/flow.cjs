@@ -76,6 +76,16 @@ async function fillPorra(page, seats, cand, supporters, planB) {
   step('código de liga: ' + code);
   await A.screenshot({ path: `${out}/e2-liga.png` });
 
+  step('A (creador): activa y desactiva «Porras públicas» desde la liga');
+  await A.waitForSelector('[data-owner-public] ion-toggle');
+  await A.click('[data-owner-public] ion-toggle'); await A.waitForSelector('ion-alert');
+  await A.click('ion-alert button:has-text("Hacer públicas")');
+  await A.waitForSelector('text=Liga con'); await sleep(500);
+  await A.screenshot({ path: `${out}/e2b-liga-hecha-publica.png` });
+  await A.click('[data-owner-public] ion-toggle'); await A.waitForSelector('ion-alert');
+  await A.click('ion-alert button:has-text("Ocultar")');
+  await A.waitForSelector('text=Las porras se revelan al cierre'); await sleep(300);
+
   step('A: plan B compatible con A → no deja guardar');
   await A.goBack(); await A.waitForSelector('page-leagues');
   await fillPorra(A, [140, 110, 60, 40], 'PSOE', ['Vox'], { cand: 'PSOE', sup: ['Vox', 'PP'] });

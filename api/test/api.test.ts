@@ -168,6 +168,24 @@ describe('ligas y visibilidad', () => {
     const ls = (await call('GET', '/leagues', { cookie: b })).body.leagues;
     expect(ls.find((l: any) => l.id === pub.id).publicPredictions).toBe(true);
   });
+  it('el creador puede hacer pública (o privada) una liga existente; los demás no', async () => {
+    const { call, login } = await setup();
+    const a = await login('a@x.es');
+    const b = await login('b@x.es');
+    const { id, inviteCode } = (await call('POST', '/leagues', { cookie: a, body: { name: 'Vieja' } })).body.league;
+    await call('POST', '/leagues/join', { cookie: b, body: { code: inviteCode } });
+    await call('PUT', '/prediction', { cookie: a, body: goodPrediction });
+    const aId = (await call('GET', '/me', { cookie: a })).body.user.id;
+    expect((await call('GET', `/leagues/${id}`, { cookie: a })).body.league.isOwner).toBe(true);
+    expect((await call('GET', `/leagues/${id}`, { cookie: b })).body.league.isOwner).toBe(false);
+    expect((await call('PATCH', `/leagues/${id}`, { cookie: b, body: { publicPredictions: true } })).status).toBe(403);
+    expect((await call('PATCH', `/leagues/${id}`, { cookie: a, body: { publicPredictions: 'si' } })).status).toBe(400);
+    expect((await call('GET', `/leagues/${id}/predictions/${aId}`, { cookie: b })).status).toBe(403);
+    expect((await call('PATCH', `/leagues/${id}`, { cookie: a, body: { publicPredictions: true } })).status).toBe(200);
+    expect((await call('GET', `/leagues/${id}/predictions/${aId}`, { cookie: b })).status).toBe(200);
+    await call('PATCH', `/leagues/${id}`, { cookie: a, body: { publicPredictions: false } });
+    expect((await call('GET', `/leagues/${id}/predictions/${aId}`, { cookie: b })).status).toBe(403);
+  });
   it('vista previa de invitación: sin sesión, sin emails; con sesión indica si ya es miembro', async () => {
     const { call, login } = await setup();
     const a = await login('a@x.es');

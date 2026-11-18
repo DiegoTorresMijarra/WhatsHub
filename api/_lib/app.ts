@@ -246,7 +246,7 @@ route('GET', '/leagues', async (req, _m, d) => {
 async function memberLeague(d: Deps, userId: string, leagueId: string) {
   if (!UUID.test(leagueId)) throw new HttpError(404, 'Liga no encontrada');
   const r = await d.db.query(
-    `SELECT l.id, l.name, l.invite_code, l.public_predictions FROM leagues l JOIN league_members m ON m.league_id = l.id
+    `SELECT l.id, l.name, l.invite_code, l.public_predictions, l.owner_id FROM leagues l JOIN league_members m ON m.league_id = l.id
      WHERE l.id = $1 AND m.user_id = $2`, [leagueId, userId]);
   if (!r[0]) throw new HttpError(404, 'Liga no encontrada');
   return r[0];
@@ -267,7 +267,10 @@ route('GET', '/leagues/:id', async (req, [id], d) => {
     userId: m.id, displayName: m.display_name ?? m.email.split('@')[0], hasPrediction: preds.has(m.id),
     votedPartyId: m.voted_party_id ?? null,
   }));
-  const head = { id: league.id, name: league.name, inviteCode: league.invite_code, publicPredictions: league.public_predictions };
+  const head = {
+    id: league.id, name: league.name, inviteCode: league.invite_code, publicPredictions: league.public_predictions,
+    isOwner: league.owner_id === u.id,
+  };
   if (!closed) {
     // Antes del cierre no hay puntos. En ligas privadas tampoco se revela nada de las porras (solo quién la ha
     // rellenado); en las públicas, cada porra se consulta aparte en /predictions/:userId.
@@ -305,6 +308,17 @@ route('GET', '/leagues/:id/predictions/:userId', async (req, [id, userId], d) =>
     // Antes del cierre (liga pública) se ve la porra, pero aún no hay puntuación.
     prediction: pred, score: closed ? scorePrediction(pred, await loadResults(d.db)) : null,
   });
+});
+
+/** Ajustes de la liga (solo su creador): por ahora, si las porras son públicas antes del cierre. */
+route('PATCH', '/leagues/:id', async (req, [id], d) => {
+  const u = await requireUser(d, req);
+  const league = await memberLeague(d, u.id, id);
+  if (league.owner_id !== u.id) throw new HttpError(403, 'Solo el creador de la liga puede cambiarlo');
+  const body = await readJson(req);
+  if (typeof body.publicPredictions !== 'boolean') throw new HttpError(400, 'publicPredictions inválido');
+  await d.db.query('UPDATE leagues SET public_predictions = $2 WHERE id = $1', [id, body.publicPredictions]);
+  return json({ league: { id, publicPredictions: body.publicPredictions } });
 });
 
 route('DELETE', '/leagues/:id/members/me', async (req, [id], d) => {

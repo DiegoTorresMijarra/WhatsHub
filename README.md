@@ -126,7 +126,7 @@ Entra con un email de `ADMIN_EMAILS` → **Perfil → Panel de administración**
 ## Reglas de la porra
 - Los escaños deben sumar 350.
 - Plan A y Plan B deben ser alternativas reales: no pueden ser idénticos ni *compatibles* (si los dos son de gobierno, ningún bloque —candidato + apoyos— puede contener al otro).
-- Al crear una liga se puede marcar **Porras públicas**: sus miembros ven las porras de los demás desde el principio (la puntuación sigue llegando al cierre). No se puede cambiar después (columna `leagues.public_predictions`).
+- Al crear una liga se puede marcar **Porras públicas**: sus miembros ven las porras de los demás desde el principio (la puntuación sigue llegando al cierre). El creador puede activarlo o desactivarlo después desde la página de la liga, con confirmación (columna `leagues.public_predictions`).
 - En cada liga, la tarjeta **«¿Qué vota tu grupo?»** resume los votantes orgullosos («En tu grupo hay 12 votantes del PP, 11 de Vox y 6 de SALF») con su gráfica.
 - **Votante orgulloso** (Perfil): cada usuario puede elegir a qué partido vota; su avatar se tiñe con el color del partido y lleva una banderita. Opcional, visible para los miembros de sus ligas y se puede quitar (columna `users.voted_party_id`).
 - Al entrar por primera vez se pide un nombre visible (columna `users.name_confirmed`). **Tras actualizar, aplica `npm run migrate`** en bases existentes para crear las columnas nuevas.

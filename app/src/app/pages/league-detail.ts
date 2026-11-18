@@ -34,6 +34,20 @@ import { VoterChart } from '../ui/voter-chart';
             </div>
           </div>
 
+          @if (v.league.isOwner && !v.closed) {
+            <div class="wh-card flex items-start gap-3 px-5 py-4" data-owner-public>
+              <ion-icon [name]="v.league.publicPredictions ? 'globe-outline' : 'lock-closed-outline'" class="mt-0.5 shrink-0 text-lg wh-ink2" />
+              <div class="min-w-0 flex-1">
+                <div class="text-[15px] font-semibold">Porras públicas</div>
+                <div class="wh-muted mt-0.5 text-[12px] leading-snug">
+                  @if (v.league.publicPredictions) { Los miembros ven las porras de los demás desde ya. }
+                  @else { Las porras están ocultas hasta el cierre. Como creador, puedes hacerlas públicas. }
+                </div>
+              </div>
+              <ion-toggle [checked]="v.league.publicPredictions" [disabled]="savingPublic()" (ionChange)="setPublic($event)" aria-label="Porras públicas" />
+            </div>
+          }
+
           @if (!v.closed && v.league.publicPredictions) {
             <div class="wh-notice"><ion-icon name="globe-outline" /><span>Liga con <b>porras públicas</b>: toca un participante para ver su porra. La clasificación llega al cierre ({{ time(v.closesAt) }}).</span></div>
           } @else if (!v.closed) {
@@ -99,6 +113,7 @@ export class LeagueDetailPage implements OnInit {
   private alerts = inject(AlertController);
   private toasts = inject(ToastController);
   view = signal<LeagueView | null>(null);
+  savingPublic = signal(false);
   error = signal('');
   private id = this.route.snapshot.paramMap.get('id')!;
   me = () => this.auth.user()?.id;
@@ -112,6 +127,31 @@ export class LeagueDetailPage implements OnInit {
   }
 
   canView(has: boolean) { const v = this.view(); return !!v && has && (v.closed || v.league.publicPredictions); }
+
+  /** Solo el creador: confirma y cambia la visibilidad de las porras de toda la liga. */
+  async setPublic(ev: Event) {
+    const toggle = ev.target as HTMLIonToggleElement;
+    const next = toggle.checked;
+    const v = this.view()!;
+    const a = await this.alerts.create({
+      header: next ? '¿Hacer públicas las porras?' : '¿Ocultar las porras?',
+      message: next
+        ? `Todos los miembros de «${v.league.name}» podrán ver la porra de los demás desde ahora, no solo tras el cierre. Se mostrará un aviso en la liga.`
+        : 'Las porras de la liga volverán a estar ocultas hasta el cierre.',
+      buttons: [{ text: 'Cancelar', role: 'cancel' }, { text: next ? 'Hacer públicas' : 'Ocultar', role: 'confirm' }],
+    });
+    await a.present();
+    if ((await a.onDidDismiss()).role !== 'confirm') { toggle.checked = !next; return; }
+    this.savingPublic.set(true);
+    try {
+      await this.api.patch(`/leagues/${this.id}`, { publicPredictions: next });
+      this.view.set(await this.api.get<LeagueView>(`/leagues/${this.id}`));
+      (await this.toasts.create({ message: next ? 'Porras públicas activadas' : 'Porras ocultas hasta el cierre', duration: 1800, position: 'top', icon: 'checkmark-circle' })).present();
+    } catch (e) {
+      toggle.checked = !next;
+      this.error.set(e instanceof ApiError ? e.message : 'Error de red');
+    } finally { this.savingPublic.set(false); }
+  }
 
   open(userId: string, can: boolean) { if (can) void this.router.navigate(['/liga', this.id, 'porra', userId]); }
 
