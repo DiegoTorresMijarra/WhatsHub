@@ -14,3 +14,9 @@
 ### Servidor local y E2E (sin Neon ni Resend)
 - `npm --prefix app run build && npx tsx scripts/dev-server.ts` — API real sobre PGlite en memoria + app en http://localhost:4300. Los emails se imprimen en consola. Admin por defecto: `admin@x.es` (`ADMIN_EMAILS` para cambiarlo).
 - `node e2e/flow.cjs <carpeta>` — recorre el flujo completo con Playwright (crear liga, invitar, porras, resultados por CSV, cierre y ranking) y guarda capturas. Los endpoints `/__dev/*` solo existen en este servidor.
+
+### Neon (Postgres)
+- `neon.ts` declara los servicios; `neon deploy` los provisiona y escribe `.env.local` (ignorado por git).
+- Esquema: `npm run migrate` (usa `DATABASE_URL_UNPOOLED`, conexión directa). Partidos: `npm run seed`.
+- Driver: `node-postgres` + `attachDatabasePool` en Vercel (URL *pooled*); SQL sobre HTTPS (`@neondatabase/serverless`) fuera de Vercel. Se elige con `DB_DRIVER`.
+- Probar la UI real contra Neon: `USE_NEON=1 npx tsx --env-file=.env.local scripts/dev-server.ts` y `node e2e/flow.cjs`. Ese E2E escribe datos de prueba: úsalo en una rama de desarrollo (`neon checkout dev --create`) o limpia después.

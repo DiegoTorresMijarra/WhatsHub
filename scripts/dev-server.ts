@@ -8,19 +8,26 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
 import { createApp } from '../api/_lib/app';
-import type { Db } from '../api/_lib/db';
+import { createDb, type Db } from '../api/_lib/db';
 import { seedParties } from '../api/_lib/seed';
 
 const PORT = Number(process.env.PORT ?? 4300);
 const ROOT = 'app/dist/app/browser';
 const ADMINS = (process.env.ADMIN_EMAILS ?? 'admin@x.es').split(',');
 
-const pg = new PGlite();
-await pg.exec(readFileSync('db/schema.sql', 'utf8'));
-const db: Db = {
-  async query(text, params = []) { return (await pg.query(text, params)).rows as any[]; },
-  async batch(qs) { await pg.transaction(async (tx) => { for (const q of qs) await tx.query(q.text, q.params ?? []); }); },
-};
+// USE_NEON=1 → usa DATABASE_URL (Neon real, ya migrada); si no, PGlite en memoria.
+let db: Db;
+if (process.env.USE_NEON) {
+  db = createDb(process.env.DATABASE_URL!);
+  console.log('Base de datos: Neon');
+} else {
+  const pg = new PGlite();
+  await pg.exec(readFileSync('db/schema.sql', 'utf8'));
+  db = {
+    async query(text, params = []) { return (await pg.query(text, params)).rows as any[]; },
+    async batch(qs) { await pg.transaction(async (tx) => { for (const q of qs) await tx.query(q.text, q.params ?? []); }); },
+  };
+}
 await seedParties(db, readFileSync(process.env.PARTIES_CSV ?? 'db/seed/parties.csv', 'utf8'));
 
 let now = new Date();
