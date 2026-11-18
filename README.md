@@ -10,3 +10,7 @@
 - `npm --prefix app run build` — build de producción (`app/dist/app/browser`).
 - Tailwind 3 con `preflight: false` (lo resetea Ionic). Imports compartidos con la API vía alias `@shared/*`.
 - Despliegue: `vercel.json` construye la app y sirve la API desde `api/[...path].ts`; las rutas no-API caen en `index.html`.
+
+### Servidor local y E2E (sin Neon ni Resend)
+- `npm --prefix app run build && npx tsx scripts/dev-server.ts` — API real sobre PGlite en memoria + app en http://localhost:4300. Los emails se imprimen en consola. Admin por defecto: `admin@x.es` (`ADMIN_EMAILS` para cambiarlo).
+- `node e2e/flow.cjs <carpeta>` — recorre el flujo completo con Playwright (crear liga, invitar, porras, resultados por CSV, cierre y ranking) y guarda capturas. Los endpoints `/__dev/*` solo existen en este servidor.

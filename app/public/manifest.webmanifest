@@ -1,6 +1,6 @@
 {
-  "name": "app",
-  "short_name": "app",
+  "name": "WhatsHub · Porra 29N",
+  "short_name": "WhatsHub",
   "display": "standalone",
   "scope": "./",
   "start_url": "./",
@@ -53,5 +53,10 @@
       "type": "image/png",
       "purpose": "maskable any"
     }
-  ]
+  ],
+  "lang": "es",
+  "description": "Porra de las elecciones generales del 29N con ligas privadas",
+  "theme_color": "#b3202a",
+  "background_color": "#ffffff",
+  "orientation": "portrait"
 }
