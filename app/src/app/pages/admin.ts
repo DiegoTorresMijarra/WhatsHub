@@ -5,7 +5,8 @@ import { Api, ApiError } from '../core/api';
 import { countdown, madridTime, shortTime } from '../core/format';
 import { IONIC } from '../core/ionic';
 import { Party, Plan } from '../core/models';
-import { describePlan, initials, partyColor } from '../core/parties';
+import { describePlan, partyColor } from '../core/parties';
+import { Avatar } from '../ui/avatar';
 
 type Tab = 'overview' | 'leagues' | 'users' | 'results';
 type Kind = 'seats' | 'pact';
@@ -16,20 +17,20 @@ interface Overview {
   results: { seats: boolean; pact: boolean };
   avgSeats: Record<string, { avg: number; min: number; max: number }>;
   topPlans: { A: { plan: Plan; count: number }[]; B: { plan: Plan; count: number }[] };
-  recentUsers: { id: string; email: string; displayName: string; createdAt: string; hasPrediction: boolean }[];
+  recentUsers: { id: string; email: string; displayName: string; createdAt: string; hasPrediction: boolean; votedPartyId?: string | null }[];
 }
 interface AdminLeague {
   id: string; name: string; inviteCode: string; createdAt: string; publicPredictions: boolean;
   owner: { email: string; displayName: string }; memberCount: number; predictionCount: number;
 }
 interface AdminUser {
-  id: string; email: string; displayName: string; nameConfirmed: boolean; isAdmin: boolean;
+  id: string; email: string; displayName: string; nameConfirmed: boolean; votedPartyId: string | null; isAdmin: boolean;
   createdAt: string; predictionUpdatedAt: string | null; leagues: string[];
 }
 
 @Component({
   selector: 'page-admin',
-  imports: [FormsModule, RouterLink, ...IONIC],
+  imports: [FormsModule, RouterLink, Avatar, ...IONIC],
   template: `
     <ion-header class="ion-no-border">
       <ion-toolbar>
@@ -133,7 +134,7 @@ interface AdminUser {
               </div>
               @for (u of o.recentUsers; track u.id) {
                 <div class="wh-row py-3">
-                  <span class="wh-avatar">{{ ini(u.displayName) }}</span>
+                  <wh-avatar [name]="u.displayName" [party]="partyById(u.votedPartyId)" />
                   <div class="min-w-0 flex-1">
                     <div class="truncate text-[14px] font-semibold">{{ u.displayName }}</div>
                     <div class="wh-muted truncate text-[12px]">{{ u.email }}</div>
@@ -189,7 +190,7 @@ interface AdminUser {
             <div class="wh-card overflow-hidden">
               @for (u of filteredUsers(); track u.id) {
                 <div class="wh-row items-start py-3.5">
-                  <span class="wh-avatar">{{ ini(u.displayName) }}</span>
+                  <wh-avatar [name]="u.displayName" [party]="partyById(u.votedPartyId)" />
                   <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-1.5">
                       <span class="text-[15px] font-semibold">{{ u.displayName }}</span>
@@ -241,7 +242,7 @@ interface AdminUser {
 })
 export class AdminPage {
   private api = inject(Api);
-  ini = initials;
+  partyById = (id: string | null | undefined) => (id ? this.parties().find((p) => p.id === id) ?? null : null);
   short = shortTime;
   time = madridTime;
   left = (iso: string) => countdown(iso);

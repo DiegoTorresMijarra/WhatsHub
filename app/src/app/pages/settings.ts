@@ -1,26 +1,62 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ToastController } from '@ionic/angular';
 import { Api, ApiError } from '../core/api';
 import { Auth, User } from '../core/auth';
 import { IONIC } from '../core/ionic';
-import { initials } from '../core/parties';
+import { Party } from '../core/models';
+import { partyColor } from '../core/parties';
+import { PartyStore } from '../core/party-store';
+import { Avatar } from '../ui/avatar';
 
 @Component({
   selector: 'page-settings',
-  imports: [FormsModule, RouterLink, ...IONIC],
+  imports: [FormsModule, RouterLink, Avatar, ...IONIC],
   template: `
     <ion-header class="ion-no-border"><ion-toolbar><ion-title>Perfil</ion-title></ion-toolbar></ion-header>
     <ion-content>
       <div class="wh-page">
         <div class="flex items-center gap-4">
-          <span class="wh-avatar h-14 w-14 text-lg">{{ ini(auth.user()?.displayName ?? '') }}</span>
+          <wh-avatar class="ml-1.5" [name]="auth.user()?.displayName ?? ''" [party]="myParty()" [size]="64" />
           <div class="min-w-0">
             <div class="wh-h2 truncate">{{ auth.user()?.displayName }}</div>
             <div class="wh-muted truncate text-sm">{{ auth.user()?.email }}</div>
+            @if (myParty(); as p) {
+              <span class="mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-white" [style.background]="color(p)">
+                Vota {{ p.shortName }}
+              </span>
+            }
           </div>
         </div>
+
+        <!-- Votante orgulloso -->
+        <section class="wh-card wh-card-pad flex flex-col gap-4">
+          <div>
+            <div class="wh-eyebrow">Votante orgulloso</div>
+            <h2 class="wh-h2 m-0 mt-1">¿A quién vas a votar?</h2>
+            <p class="wh-ink2 m-0 mt-1.5 text-sm leading-relaxed">
+              Tu avatar llevará los colores de tu partido y su banderita. Es opcional: lo verán los miembros de tus ligas y puedes quitarlo cuando quieras.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            @for (p of eligible(); track p.id) {
+              <button type="button" class="wh-chip" [attr.data-party]="p.id" [disabled]="saving()"
+                      [style.background]="auth.user()?.votedPartyId === p.id ? color(p) : null"
+                      [style.border-color]="auth.user()?.votedPartyId === p.id ? color(p) : null"
+                      [style.color]="auth.user()?.votedPartyId === p.id ? '#fff' : null"
+                      [style.font-weight]="auth.user()?.votedPartyId === p.id ? 600 : null"
+                      (click)="vote(p.id)">
+                @if (auth.user()?.votedPartyId === p.id) { <ion-icon name="checkmark" /> }
+                @else { <span class="wh-dot h-2 w-2" [style.background]="color(p)"></span> }
+                {{ p.shortName }}
+              </button>
+            }
+          </div>
+          @if (auth.user()?.votedPartyId) {
+            <ion-button fill="clear" size="small" color="medium" class="self-start" [disabled]="saving()" (click)="vote(null)">Prefiero no mostrarlo</ion-button>
+          }
+        </section>
 
         <form class="wh-card wh-card-pad flex flex-col gap-3" (ngSubmit)="save()">
           <label class="flex flex-col gap-1.5">
@@ -54,11 +90,30 @@ import { initials } from '../core/parties';
 })
 export class SettingsPage {
   auth = inject(Auth);
-  ini = initials;
+  parties = inject(PartyStore);
+  color = partyColor;
   private api = inject(Api);
   private toasts = inject(ToastController);
   name = this.auth.user()?.displayName ?? '';
   error = signal('');
+  saving = signal(false);
+
+  eligible = computed(() => this.parties.list().filter((p: Party) => !p.isOther));
+  myParty = computed(() => this.parties.byId(this.auth.user()?.votedPartyId));
+
+  ionViewWillEnter() { void this.parties.load().catch(() => this.error.set('No se pudieron cargar los partidos')); }
+
+  async vote(id: string | null) {
+    if (id === this.auth.user()?.votedPartyId) return;
+    this.saving.set(true);
+    try {
+      const r = await this.api.patch<{ user: User }>('/me', { votedPartyId: id });
+      this.auth.user.set(r.user);
+      const p = this.parties.byId(id);
+      (await this.toasts.create({ message: p ? `Votante orgulloso de ${p.shortName}` : 'Ya no se muestra tu partido', duration: 1600, position: 'top', icon: 'checkmark-circle' })).present();
+    } catch (e) { this.error.set(e instanceof ApiError ? e.message : 'Error de red'); }
+    finally { this.saving.set(false); }
+  }
 
   async save() {
     this.error.set('');

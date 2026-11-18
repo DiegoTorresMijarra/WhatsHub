@@ -4,20 +4,21 @@ import { Api, ApiError } from '../core/api';
 import { shortTime } from '../core/format';
 import { IONIC } from '../core/ionic';
 import { Score } from '../core/models';
-import { initials } from '../core/parties';
+import { PartyStore } from '../core/party-store';
+import { Avatar } from '../ui/avatar';
 
 interface View {
   league: { id: string; name: string; inviteCode: string; createdAt: string; publicPredictions: boolean };
   closed: boolean;
   members: {
-    userId: string; email: string; displayName: string; isOwner: boolean; joinedAt: string;
+    userId: string; email: string; displayName: string; votedPartyId: string | null; isOwner: boolean; joinedAt: string;
     predictionUpdatedAt: string | null; score?: Score;
   }[];
 }
 
 @Component({
   selector: 'page-admin-league',
-  imports: [...IONIC],
+  imports: [Avatar, ...IONIC],
   template: `
     <ion-header class="ion-no-border">
       <ion-toolbar>
@@ -37,7 +38,7 @@ interface View {
           <div class="wh-card overflow-hidden">
             @for (m of d.members; track m.userId) {
               <div class="wh-row py-3.5">
-                <span class="wh-avatar">{{ ini(m.displayName) }}</span>
+                <wh-avatar [name]="m.displayName" [party]="parties.byId(m.votedPartyId)" />
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-1.5">
                     <span class="truncate text-[15px] font-semibold">{{ m.displayName }}</span>
@@ -62,13 +63,14 @@ interface View {
 export class AdminLeaguePage implements OnInit {
   private api = inject(Api);
   private route = inject(ActivatedRoute);
-  ini = initials;
+  parties = inject(PartyStore);
   short = shortTime;
   v = signal<View | null>(null);
   error = signal('');
   withPred = () => this.v()?.members.filter((m) => m.predictionUpdatedAt).length ?? 0;
 
   async ngOnInit() {
+    void this.parties.load().catch(() => {});
     try { this.v.set(await this.api.get<View>(`/admin/leagues/${this.route.snapshot.paramMap.get('id')}`)); }
     catch (e) { this.error.set(e instanceof ApiError ? e.message : 'Error de red'); }
   }

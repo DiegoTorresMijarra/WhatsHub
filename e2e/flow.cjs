@@ -85,9 +85,18 @@ async function fillPorra(page, seats, cand, supporters, planB) {
   await A.screenshot({ path: `${out}/e5-inicio-resumen.png` });
   step('porra A guardada; inicio muestra el resumen');
 
+  step('A: votante orgulloso (perfil)');
+  await A.click('ion-tab-button[tab=ajustes]'); await A.waitForSelector('button[data-party=psoe]'); await sleep(300);
+  await A.click('button[data-party=psoe]'); await A.waitForSelector('text=Vota PSOE'); await sleep(600);
+  await A.screenshot({ path: `${out}/e5b-perfil-votante.png` });
+  await A.click('ion-tab-button[tab=inicio]'); await sleep(300);
+
   step('B: entra por enlace de invitación (login + nombre a mitad)');
   await login(B, 'marta@x.es', 'Marta', `/join/${code}`);
   await B.waitForSelector('[data-invite]', { timeout: 15000 });
+  await B.goto(BASE + '/porra'); await B.waitForSelector('text=Reparto de escaños'); await sleep(500);
+  await B.goto(BASE + '/ajustes'); await B.waitForSelector('button[data-party=pp]'); await sleep(300);
+  await B.click('button[data-party=pp]'); await B.waitForSelector('text=Vota PP'); await sleep(300);
   await B.goto(BASE + '/porra'); await B.waitForSelector('text=Reparto de escaños'); await sleep(500);
   await fillPorra(B, [150, 100, 55, 45], 'PP', ['Vox']);
   await B.click('ion-button:has-text("Guardar porra")'); await B.waitForSelector('text=Así queda el Congreso'); step('porra B guardada');

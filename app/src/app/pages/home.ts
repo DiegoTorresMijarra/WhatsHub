@@ -8,17 +8,23 @@ import { IONIC } from '../core/ionic';
 import { Config, LeagueSummary, Party, Plan, Prediction } from '../core/models';
 import { blockSeats, describePlan } from '../core/parties';
 import { Hemicycle } from '../ui/hemicycle';
+import { Avatar } from '../ui/avatar';
 
 @Component({
   selector: 'page-home',
-  imports: [RouterLink, Hemicycle, ...IONIC],
+  imports: [RouterLink, Hemicycle, Avatar, ...IONIC],
   template: `
     <ion-content>
       <ion-refresher slot="fixed" (ionRefresh)="refresh($event)"><ion-refresher-content /></ion-refresher>
       <div class="wh-page pt-[calc(env(safe-area-inset-top)+28px)]">
-        <header>
-          <div class="wh-eyebrow">Porra 29 N · Generales 2026</div>
-          <h1 class="wh-h1 mt-1.5 mb-0">Hola, {{ firstName() }}</h1>
+        <header class="flex items-end justify-between gap-3">
+          <div class="min-w-0">
+            <div class="wh-eyebrow">Porra 29 N · Generales 2026</div>
+            <h1 class="wh-h1 mt-1.5 mb-0 truncate">Hola, {{ firstName() }}</h1>
+          </div>
+          <a routerLink="/ajustes" class="mb-1" aria-label="Perfil">
+            <wh-avatar [name]="auth.user()?.displayName ?? ''" [party]="myParty()" [size]="44" />
+          </a>
         </header>
 
         @if (loading()) { <div class="py-16 text-center"><ion-spinner name="dots" /></div> }
@@ -123,7 +129,7 @@ import { Hemicycle } from '../ui/hemicycle';
 })
 export class HomePage {
   private api = inject(Api);
-  private auth = inject(Auth);
+  auth = inject(Auth);
   readonly MAJORITY = MAJORITY;
   time = madridTime;
   short = shortTime;
@@ -138,6 +144,7 @@ export class HomePage {
   now = signal(Date.now());
   private timer?: ReturnType<typeof setInterval>;
 
+  myParty = computed(() => this.parties().find((p) => p.id === this.auth.user()?.votedPartyId) ?? null);
   firstName = computed(() => (this.auth.user()?.displayName ?? '').split(' ')[0]);
   left = computed(() => countdown(this.config()?.closesAt ?? '', this.now()));
   plans = computed(() => {

@@ -108,6 +108,28 @@ describe('nombre visible', () => {
   });
 });
 
+describe('votante orgulloso', () => {
+  it('elegir, ver en la liga y quitar el partido; valida', async () => {
+    const { call, login } = await setup();
+    const a = await login('a@x.es');
+    const b = await login('b@x.es');
+    expect((await call('GET', '/me', { cookie: a })).body.user.votedPartyId).toBeNull();
+    expect((await call('PATCH', '/me', { cookie: a, body: { votedPartyId: 'nope' } })).status).toBe(400);
+    expect((await call('PATCH', '/me', { cookie: a, body: { votedPartyId: 'otros' } })).status).toBe(400);
+    expect((await call('PATCH', '/me', { cookie: a, body: {} })).status).toBe(400);
+    const r = await call('PATCH', '/me', { cookie: a, body: { votedPartyId: 'psoe' } });
+    expect(r.body.user).toMatchObject({ votedPartyId: 'psoe', nameConfirmed: false });
+    const { id, inviteCode } = (await call('POST', '/leagues', { cookie: a, body: { name: 'Liga' } })).body.league;
+    await call('POST', '/leagues/join', { cookie: b, body: { code: inviteCode } });
+    const m = (await call('GET', `/leagues/${id}`, { cookie: b })).body.members;
+    expect(m.find((x: any) => x.displayName === 'a').votedPartyId).toBe('psoe');
+    expect(m.find((x: any) => x.displayName === 'b').votedPartyId).toBeNull();
+    // cambiar el nombre no borra el partido; null lo quita
+    expect((await call('PATCH', '/me', { cookie: a, body: { displayName: 'Ana' } })).body.user.votedPartyId).toBe('psoe');
+    expect((await call('PATCH', '/me', { cookie: a, body: { votedPartyId: null } })).body.user.votedPartyId).toBeNull();
+  });
+});
+
 describe('ligas y visibilidad', () => {
   it('crear, unirse por código, y no ver porras ajenas antes del cierre', async () => {
     const { call, login } = await setup();

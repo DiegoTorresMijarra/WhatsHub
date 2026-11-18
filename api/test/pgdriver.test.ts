@@ -18,8 +18,8 @@ beforeAll(async () => {
 afterAll(async () => { await db.end(); await server.stop(); });
 
 describe('pgDb (node-postgres)', () => {
-  it('splitSql separa las 16 sentencias del esquema', () => {
-    expect(splitSql(readFileSync('db/schema.sql', 'utf8'))).toHaveLength(16);
+  it('splitSql separa las 17 sentencias del esquema', () => {
+    expect(splitSql(readFileSync('db/schema.sql', 'utf8'))).toHaveLength(17);
   });
   it('query con parámetros', async () => {
     const r = await db.query('SELECT $1::int + 1 AS n', [41]);

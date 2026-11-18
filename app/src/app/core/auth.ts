@@ -2,7 +2,9 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Router, CanActivateFn } from '@angular/router';
 import { Api, ApiError } from './api';
 
-export interface User { id: string; email: string; displayName: string; nameConfirmed: boolean; isAdmin: boolean }
+export interface User {
+  id: string; email: string; displayName: string; nameConfirmed: boolean; votedPartyId: string | null; isAdmin: boolean;
+}
 const JOIN_KEY = 'wh_join';
 
 @Injectable({ providedIn: 'root' })

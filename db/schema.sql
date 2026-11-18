@@ -61,6 +61,9 @@ CREATE TABLE IF NOT EXISTS prediction_plan_supporters (
   FOREIGN KEY (user_id, slot) REFERENCES prediction_plans(user_id, slot) ON DELETE CASCADE
 );
 
+-- «Votante orgulloso»: partido que el usuario elige mostrar (opcional; visible para los miembros de sus ligas).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS voted_party_id text REFERENCES parties(id) ON DELETE SET NULL;
+
 CREATE TABLE IF NOT EXISTS leagues (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL,

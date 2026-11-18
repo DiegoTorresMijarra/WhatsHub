@@ -6,11 +6,12 @@ import { Auth } from '../core/auth';
 import { madridTime } from '../core/format';
 import { IONIC } from '../core/ionic';
 import { LeagueView } from '../core/models';
-import { initials } from '../core/parties';
+import { PartyStore } from '../core/party-store';
+import { Avatar } from '../ui/avatar';
 
 @Component({
   selector: 'page-league-detail',
-  imports: [...IONIC],
+  imports: [Avatar, ...IONIC],
   template: `
     <ion-header class="ion-no-border">
       <ion-toolbar>
@@ -55,7 +56,7 @@ import { initials } from '../core/parties';
                     <span class="wh-display wh-num w-7 shrink-0 text-center text-lg"
                           [style.color]="m.position === 1 ? 'var(--wh-accent)' : 'var(--wh-ink-2)'">{{ m.position }}</span>
                   }
-                  <span class="wh-avatar">{{ ini(m.displayName) }}</span>
+                  <wh-avatar [name]="m.displayName" [party]="parties.byId(m.votedPartyId)" />
                   <div class="min-w-0 flex-1">
                     <div class="truncate text-[15px] font-semibold">{{ m.displayName }}@if (m.userId === me()) { <span class="wh-muted font-normal"> · tú</span> }</div>
                     @if (v.closed && m.hasPrediction) {
@@ -87,7 +88,7 @@ import { initials } from '../core/parties';
 })
 export class LeagueDetailPage implements OnInit {
   time = madridTime;
-  ini = initials;
+  parties = inject(PartyStore);
   private api = inject(Api);
   private auth = inject(Auth);
   private route = inject(ActivatedRoute);
@@ -101,6 +102,7 @@ export class LeagueDetailPage implements OnInit {
   done = () => this.view()?.members.filter((m) => m.hasPrediction).length ?? 0;
 
   async ngOnInit() {
+    void this.parties.load().catch(() => {});
     try { this.view.set(await this.api.get<LeagueView>(`/leagues/${this.id}`)); }
     catch (e) { this.error.set(e instanceof ApiError ? e.message : 'Error de red'); }
   }

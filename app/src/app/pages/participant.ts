@@ -5,10 +5,11 @@ import { IONIC } from '../core/ionic';
 import { Party, Prediction, Score } from '../core/models';
 import { blockSeats, describePlan, partyColor } from '../core/parties';
 import { Hemicycle } from '../ui/hemicycle';
+import { Avatar } from '../ui/avatar';
 
 @Component({
   selector: 'page-participant',
-  imports: [Hemicycle, ...IONIC],
+  imports: [Hemicycle, Avatar, ...IONIC],
   template: `
     <ion-header class="ion-no-border">
       <ion-toolbar>
@@ -19,6 +20,13 @@ import { Hemicycle } from '../ui/hemicycle';
     <ion-content>
       @if (data(); as d) {
         <div class="wh-page">
+          <div class="flex items-center gap-3">
+            <wh-avatar [name]="d.user.displayName" [party]="party(d.user.votedPartyId)" [size]="48" />
+            <div class="min-w-0">
+              <div class="wh-h2 truncate">{{ d.user.displayName }}</div>
+              @if (party(d.user.votedPartyId); as vp) { <div class="wh-muted text-[13px]">Votante orgulloso de {{ vp.shortName }}</div> }
+            </div>
+          </div>
           @if (!d.score) {
             <div class="wh-notice"><ion-icon name="globe-outline" />Porra visible porque la liga es pública. Los puntos llegarán tras el cierre.</div>
           } @else {
@@ -68,9 +76,10 @@ export class ParticipantPage implements OnInit {
   color = partyColor;
   private api = inject(Api);
   private route = inject(ActivatedRoute);
-  data = signal<{ user: { displayName: string }; prediction: Prediction; score: Score | null } | null>(null);
+  data = signal<{ user: { displayName: string; votedPartyId: string | null }; prediction: Prediction; score: Score | null } | null>(null);
   parties = signal<Party[]>([]);
   error = signal('');
+  party = (id: string | null) => (id ? this.parties().find((p) => p.id === id) ?? null : null);
   plans = computed(() => {
     const d = this.data();
     if (!d) return [];

@@ -10,7 +10,9 @@ const COOKIE = 'wh_session';
 const SESSION_MS = 30 * 24 * 3600 * 1000;
 export const TOKEN_TTL_MS = 15 * 60 * 1000;
 
-export interface User { id: string; email: string; displayName: string; nameConfirmed: boolean; isAdmin: boolean }
+export interface User {
+  id: string; email: string; displayName: string; nameConfirmed: boolean; votedPartyId: string | null; isAdmin: boolean;
+}
 
 export function sessionCookie(deps: Deps, raw: string | null): string {
   const base = `${COOKIE}=${raw ?? ''}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${raw ? SESSION_MS / 1000 : 0}`;
@@ -34,14 +36,15 @@ export async function getUser(deps: Deps, req: Request): Promise<User | null> {
   const raw = readCookie(req);
   if (!raw) return null;
   const rows = await deps.db.query(
-    `SELECT u.id, u.email, u.display_name, u.name_confirmed FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT u.id, u.email, u.display_name, u.name_confirmed, u.voted_party_id FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.id_hash = $1 AND s.expires_at > $2`,
     [sha256(raw), deps.now().toISOString()],
   );
   if (!rows[0]) return null;
-  const { id, email, display_name, name_confirmed } = rows[0];
+  const { id, email, display_name, name_confirmed, voted_party_id } = rows[0];
   return {
     id, email, displayName: display_name ?? email.split('@')[0], nameConfirmed: !!name_confirmed,
+    votedPartyId: voted_party_id ?? null,
     isAdmin: deps.adminEmails.includes(email),
   };
 }
