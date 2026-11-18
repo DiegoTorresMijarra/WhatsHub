@@ -32,16 +32,23 @@ await seedParties(db, readFileSync(process.env.PARTIES_CSV ?? 'db/seed/parties.c
 
 let now = new Date();
 const mails: Record<string, string> = {};
+const htmls: Record<string, string> = {};
 const app = createApp({
   db, now: () => now, adminEmails: ADMINS, appUrl: `http://localhost:${PORT}`, secureCookie: false,
-  mailer: async (to, _s, text) => { mails[to] = text; console.log(`[mail] ${to}\n${text}\n`); },
+  mailer: async (to, _s, text, html) => { mails[to] = text; if (html) htmls[to] = html; console.log(`[mail] ${to}\n${text}\n`); },
 });
 
 const types: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
 
 createServer(async (req, res) => {
   const url = new URL(req.url!, `http://localhost:${PORT}`);
-  if (url.pathname === '/__dev/mail') { res.end(mails[url.searchParams.get('to') ?? ''] ?? ''); return; }
+  if (url.pathname === '/__dev/mail') {
+    const to = url.searchParams.get('to') ?? '';
+    // ?html=1 → vista previa de la versión HTML del último correo
+    if (url.searchParams.get('html')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(htmls[to] ?? ''); }
+    else res.end(mails[to] ?? '');
+    return;
+  }
   if (url.pathname === '/__dev/now') { now = new Date(url.searchParams.get('iso') ?? Date.now()); res.end(now.toISOString()); return; }
   if (url.pathname.startsWith('/api/')) {
     const chunks: Buffer[] = [];

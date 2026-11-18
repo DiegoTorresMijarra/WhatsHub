@@ -4,6 +4,7 @@ import { validatePlan, validatePrediction, validateSeats } from '../../shared/va
 import type { Plan, SeatMap } from '../../shared/types';
 import { newCode, newToken, requireAdmin, requireUser, createSession, sessionCookie, sha256, TOKEN_TTL_MS, getUser } from './auth';
 import { parseCsv } from './csv';
+import { magicLinkEmail } from './emails';
 import type { Deps } from './deps';
 import { HttpError, json, readJson, str } from './http';
 import { parsePrediction } from './parse';
@@ -40,7 +41,9 @@ route('POST', '/auth/request', async (req, _m, d) => {
     [sha256(token), sha256(`${email}:${code}`), email, d.now().toISOString(), new Date(d.now().getTime() + TOKEN_TTL_MS).toISOString()],
   );
   const link = `${d.appUrl}/auth/verify?token=${token}`;
-  await d.mailer(email, 'Tu acceso a WhatsHub', `Entra con este enlace (caduca en 15 min):\n${link}\n\nO introduce este código: ${code}`);
+  const known = await d.db.query('SELECT display_name FROM users WHERE email = $1 AND name_confirmed', [email]);
+  const mail = magicLinkEmail({ link, code, name: known[0]?.display_name, ttlMin: TOKEN_TTL_MS / 60_000, appUrl: d.appUrl });
+  await d.mailer(email, mail.subject, mail.text, mail.html);
   return json({ ok: true });
 });
 

@@ -30,6 +30,14 @@ describe('auth', () => {
     for (let i = 0; i < 5; i++) expect((await call('POST', '/auth/verify', { body: { email: 'a@x.es', code: wrong } })).status).toBe(401);
     expect((await call('POST', '/auth/verify', { body: { email: 'a@x.es', code } })).status).toBe(401);
   });
+  it('el correo saluda por el nombre solo si ya lo eligió', async () => {
+    const { call, login, mails } = await setup();
+    const c = await login('a@x.es');
+    expect(mails.at(-1)!.text).toMatch(/^Hola:/);
+    await call('PATCH', '/me', { cookie: c, body: { displayName: 'Ana' } });
+    await call('POST', '/auth/request', { body: { email: 'a@x.es' } });
+    expect(mails.at(-1)!.text).toMatch(/^Hola, Ana:/);
+  });
   it('token caducado', async () => {
     const { call, mails, state } = await setup();
     await call('POST', '/auth/request', { body: { email: 'a@x.es' } });

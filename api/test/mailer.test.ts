@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { brevoMailer } from '../_lib/deps';
+import { magicLinkEmail } from '../_lib/emails';
 
 describe('brevoMailer', () => {
   it('envía a la API de Brevo con api-key y el cuerpo esperado', async () => {
@@ -12,6 +13,12 @@ describe('brevoMailer', () => {
       sender: { name: 'WhatsHub', email: 'login@w.es' }, to: [{ email: 'a@x.es' }], subject: 'Asunto', textContent: 'Hola',
     });
   });
+  it('incluye htmlContent si hay versión HTML', async () => {
+    const fetchImpl = vi.fn(async () => new Response('{}', { status: 201 }));
+    await brevoMailer({ apiKey: 'k', fromEmail: 'l@w.es', fromName: 'W', fetchImpl: fetchImpl as any })('a@x.es', 'S', 't', '<p>h</p>');
+    const body = JSON.parse((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+    expect(body).toMatchObject({ textContent: 't', htmlContent: '<p>h</p>' });
+  });
   it('sin clave imprime en consola y no llama a la red', async () => {
     const fetchImpl = vi.fn();
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -23,5 +30,24 @@ describe('brevoMailer', () => {
   it('lanza si Brevo responde error (el login no debe fingir éxito)', async () => {
     const fetchImpl = vi.fn(async () => new Response('{"message":"Sender not valid"}', { status: 400 }));
     await expect(brevoMailer({ apiKey: 'k', fromEmail: 'x@x.es', fromName: 'W', fetchImpl: fetchImpl as any })('a@x.es', 'S', 't')).rejects.toThrow(/Brevo 400/);
+  });
+});
+
+describe('plantilla del enlace mágico', () => {
+  const base = { link: 'https://w.es/auth/verify?token=abc', code: '123456', ttlMin: 15, appUrl: 'https://w.es' };
+  it('asunto con código; texto y HTML con enlace y código', () => {
+    const m = magicLinkEmail(base);
+    expect(m.subject).toBe('123456 es tu código de acceso a WhatsHub');
+    expect(m.text).toMatch(/código: 123456/);
+    expect(m.text).toContain(base.link);
+    expect(m.html).toContain(`href="${base.link}"`);
+    expect(m.html).toContain('123 456');
+    expect(m.html).toMatch(/15 minutos/);
+  });
+  it('saluda por el nombre y lo escapa', () => {
+    const m = magicLinkEmail({ ...base, name: '<b>Ana</b>' });
+    expect(m.html).toContain('Hola, &lt;b&gt;Ana&lt;/b&gt;');
+    expect(m.html).not.toContain('<b>Ana</b>');
+    expect(m.text).toMatch(/^Hola, <b>Ana<\/b>:/);
   });
 });

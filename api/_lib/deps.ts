@@ -3,7 +3,8 @@ import type { Db } from './db';
 export interface Deps {
   db: Db;
   now: () => Date;
-  mailer: (to: string, subject: string, text: string) => Promise<void>;
+  /** `html` es opcional: si llega, se envía junto al texto plano. */
+  mailer: (to: string, subject: string, text: string, html?: string) => Promise<void>;
   adminEmails: string[];
   appUrl: string;
   secureCookie: boolean;
@@ -19,7 +20,7 @@ export interface BrevoOptions {
 
 /** Envío transaccional con Brevo (https://developers.brevo.com/reference/sendtransacemail). */
 export function brevoMailer({ apiKey, fromEmail, fromName, fetchImpl = fetch }: BrevoOptions) {
-  return async (to: string, subject: string, text: string) => {
+  return async (to: string, subject: string, text: string, html?: string) => {
     if (!apiKey) {
       // Sin clave (desarrollo): el email se imprime en consola en lugar de enviarse.
       console.log(`[mail dev] to=${to} subject=${subject}\n${text}`);
@@ -28,7 +29,10 @@ export function brevoMailer({ apiKey, fromEmail, fromName, fetchImpl = fetch }: 
     const r = await fetchImpl('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
       headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ sender: { name: fromName, email: fromEmail }, to: [{ email: to }], subject, textContent: text }),
+      body: JSON.stringify({
+        sender: { name: fromName, email: fromEmail }, to: [{ email: to }], subject, textContent: text,
+        ...(html ? { htmlContent: html } : {}),
+      }),
     });
     if (!r.ok) throw new Error(`Brevo ${r.status}: ${(await r.text()).slice(0, 200)}`);
   };
