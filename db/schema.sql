@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS users (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 -- Admin: se decide por la variable de entorno ADMIN_EMAILS, no se guarda aquí.
+-- name_confirmed: el usuario ha elegido su nombre visible (se le pide al entrar la primera vez).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS name_confirmed boolean NOT NULL DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS login_tokens (
   token_hash text PRIMARY KEY,          -- hash del enlace

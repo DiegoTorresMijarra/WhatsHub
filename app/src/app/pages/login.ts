@@ -3,46 +3,50 @@ import { FormsModule } from '@angular/forms';
 import { ApiError } from '../core/api';
 import { Auth } from '../core/auth';
 import { IONIC } from '../core/ionic';
+import { Brand } from '../ui/brand';
 
 @Component({
   selector: 'page-login',
-  imports: [FormsModule, ...IONIC],
+  imports: [FormsModule, Brand, ...IONIC],
   template: `
-    <ion-content class="ion-padding">
-      <div class="mx-auto flex min-h-full max-w-sm flex-col justify-center gap-6">
-        <div class="text-center">
-          <div class="text-5xl">🗳️</div>
-          <h1 class="mt-2 text-3xl font-bold">WhatsHub</h1>
-          <p class="mt-1 text-sm opacity-70">La porra del 29N con tus amigos</p>
+    <ion-content>
+      <div class="mx-auto flex min-h-full w-full max-w-sm flex-col justify-center gap-8 px-6 py-12">
+        <div class="flex flex-col items-center text-center">
+          <wh-brand [size]="56" />
+          <div class="wh-eyebrow mt-6">Elecciones generales · 29 N</div>
+          <h1 class="wh-h1 mt-2 text-[36px]">WhatsHub</h1>
+          <p class="wh-ink2 mt-2 text-[15px] leading-relaxed">Reparte los 350 escaños, apuesta por el pacto<br />y compite con tus amigos.</p>
         </div>
 
-        @if (step() === 'email') {
-          <form class="flex flex-col gap-3" (ngSubmit)="send()">
-            <ion-item lines="full">
-              <ion-input type="email" label="Email" labelPlacement="floating" name="email" autocomplete="email"
-                         inputmode="email" required [(ngModel)]="email" />
-            </ion-item>
-            <ion-button type="submit" expand="block" [disabled]="busy() || !email">
-              @if (busy()) { <ion-spinner name="dots" /> } @else { Enviarme el acceso }
-            </ion-button>
-            <p class="text-center text-xs opacity-60">Te enviamos un enlace mágico. Sin contraseñas.</p>
-          </form>
-        } @else {
-          <form class="flex flex-col gap-3" (ngSubmit)="verify()">
-            <p class="text-center text-sm">
-              Hemos enviado un email a <b>{{ email }}</b>.<br />Abre el enlace o escribe el código de 6 dígitos:
-            </p>
-            <ion-item lines="full">
-              <ion-input label="Código" labelPlacement="floating" name="code" inputmode="numeric" maxlength="6"
-                         autocomplete="one-time-code" [(ngModel)]="code" />
-            </ion-item>
-            <ion-button type="submit" expand="block" [disabled]="busy() || code.length !== 6">
-              @if (busy()) { <ion-spinner name="dots" /> } @else { Entrar }
-            </ion-button>
-            <ion-button fill="clear" size="small" (click)="step.set('email')">Usar otro email</ion-button>
-          </form>
-        }
-        @if (error()) { <p class="text-center text-sm text-red-600">{{ error() }}</p> }
+        <div class="wh-card wh-card-pad">
+          @if (step() === 'email') {
+            <form class="flex flex-col gap-4" (ngSubmit)="send()">
+              <label class="flex flex-col gap-1.5">
+                <span class="text-[13px] font-medium wh-ink2">Email</span>
+                <input class="wh-input-plain" type="email" name="email" autocomplete="email" inputmode="email"
+                       placeholder="tu@correo.com" required [(ngModel)]="email" />
+              </label>
+              <ion-button type="submit" expand="block" [disabled]="busy() || !email">
+                @if (busy()) { <ion-spinner name="dots" /> } @else { Recibir acceso }
+              </ion-button>
+              <p class="wh-muted m-0 text-center text-xs">Te enviamos un enlace y un código. Sin contraseñas.</p>
+            </form>
+          } @else {
+            <form class="flex flex-col gap-4" (ngSubmit)="verify()">
+              <div class="text-center">
+                <ion-icon name="mail-outline" class="text-2xl wh-muted" />
+                <p class="wh-ink2 m-0 mt-1 text-sm leading-relaxed">Revisa <b class="text-[color:var(--wh-ink)]">{{ email }}</b>.<br />Abre el enlace o escribe el código.</p>
+              </div>
+              <input class="wh-input-plain wh-num text-center text-2xl tracking-[0.5em]" name="code" inputmode="numeric" maxlength="6"
+                     autocomplete="one-time-code" placeholder="······" [(ngModel)]="code" />
+              <ion-button type="submit" expand="block" [disabled]="busy() || code.length !== 6">
+                @if (busy()) { <ion-spinner name="dots" /> } @else { Entrar }
+              </ion-button>
+              <ion-button fill="clear" size="small" color="medium" (click)="step.set('email'); code = ''">Usar otro email</ion-button>
+            </form>
+          }
+          @if (error()) { <div class="wh-notice wh-notice-bad mt-4"><ion-icon name="alert-circle-outline" />{{ error() }}</div> }
+        </div>
       </div>
     </ion-content>
   `,

@@ -2,18 +2,28 @@ import {
   IonAlert, IonBackButton, IonBadge, IonButton, IonButtons, IonCard, IonCardContent, IonCheckbox, IonContent,
   IonFooter, IonHeader, IonIcon, IonInput, IonItem, IonLabel, IonList, IonNote, IonRefresher, IonRefresherContent, IonSegment,
   IonSegmentButton, IonSelect, IonSelectOption, IonSpinner, IonTabBar, IonTabButton, IonTabs, IonTextarea,
-  IonTitle, IonToolbar, IonRouterOutlet, IonApp,
+  IonTitle, IonToolbar, IonRouterOutlet, IonApp, IonSearchbar,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { add, checkmarkCircle, copyOutline, listOutline, logOutOutline, peopleOutline, personCircleOutline, shareOutline, trophyOutline, lockClosedOutline, removeCircleOutline, addCircleOutline, shieldCheckmarkOutline } from 'ionicons/icons';
+import {
+  add, addOutline, alertCircleOutline, arrowForward, checkmark, checkmarkCircle, chevronForward, copyOutline, createOutline,
+  documentTextOutline, gridOutline, homeOutline, informationCircleOutline, listOutline, lockClosedOutline, logOutOutline,
+  mailOutline, peopleOutline, personCircleOutline, personOutline, removeOutline, shareOutline, shieldCheckmarkOutline,
+  statsChartOutline, timeOutline, trophyOutline,
+} from 'ionicons/icons';
 
 export function registerIcons() {
-  addIcons({ add, checkmarkCircle, copyOutline, listOutline, logOutOutline, peopleOutline, personCircleOutline, shareOutline, trophyOutline, lockClosedOutline, removeCircleOutline, addCircleOutline, shieldCheckmarkOutline });
+  addIcons({
+    add, addOutline, alertCircleOutline, arrowForward, checkmark, checkmarkCircle, chevronForward, copyOutline, createOutline,
+    documentTextOutline, gridOutline, homeOutline, informationCircleOutline, listOutline, lockClosedOutline, logOutOutline,
+    mailOutline, peopleOutline, personCircleOutline, personOutline, removeOutline, shareOutline, shieldCheckmarkOutline,
+    statsChartOutline, timeOutline, trophyOutline,
+  });
 }
 
 export const IONIC = [
   IonAlert, IonBackButton, IonBadge, IonButton, IonButtons, IonCard, IonCardContent, IonCheckbox, IonContent,
   IonFooter, IonHeader, IonIcon, IonInput, IonItem, IonLabel, IonList, IonNote, IonRefresher, IonRefresherContent, IonSegment,
   IonSegmentButton, IonSelect, IonSelectOption, IonSpinner, IonTabBar, IonTabButton, IonTabs, IonTextarea,
-  IonTitle, IonToolbar, IonRouterOutlet, IonApp,
+  IonTitle, IonToolbar, IonRouterOutlet, IonApp, IonSearchbar,
 ] as const;

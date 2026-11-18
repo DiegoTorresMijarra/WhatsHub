@@ -1,99 +1,126 @@
-import { madridTime } from '../core/format';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { AlertController } from '@ionic/angular';
+import { ActivatedRoute, Router } from '@angular/router';
+import { AlertController, ToastController } from '@ionic/angular';
 import { Api, ApiError } from '../core/api';
+import { Auth } from '../core/auth';
+import { madridTime } from '../core/format';
 import { IONIC } from '../core/ionic';
 import { LeagueView } from '../core/models';
+import { initials } from '../core/parties';
 
 @Component({
   selector: 'page-league-detail',
-  imports: [RouterLink, ...IONIC],
+  imports: [...IONIC],
   template: `
-    <ion-header>
+    <ion-header class="ion-no-border">
       <ion-toolbar>
         <ion-buttons slot="start"><ion-back-button defaultHref="/ligas" text="" /></ion-buttons>
         <ion-title>{{ view()?.league?.name ?? 'Liga' }}</ion-title>
       </ion-toolbar>
     </ion-header>
-    <ion-content class="ion-padding">
+    <ion-content>
       @if (view(); as v) {
-        <div class="mx-auto flex max-w-xl flex-col gap-4">
-          <ion-card class="m-0">
-            <ion-card-content class="flex items-center justify-between gap-2">
-              <div>
-                <div class="text-xs opacity-70">Código de invitación</div>
-                <div class="font-mono text-xl font-bold tracking-widest text-black">{{ v.league.inviteCode }}</div>
-              </div>
-              <ion-button fill="outline" (click)="share()"><ion-icon slot="icon-only" name="share-outline" /></ion-button>
-            </ion-card-content>
-          </ion-card>
+        <div class="wh-page">
+          <div class="wh-card flex items-center justify-between gap-3 px-5 py-4">
+            <div class="min-w-0">
+              <div class="wh-stat-label">Código de invitación</div>
+              <div class="wh-code wh-num mt-1 text-[22px] font-semibold tracking-[0.18em]" data-invite>{{ v.league.inviteCode }}</div>
+            </div>
+            <div class="flex gap-1.5">
+              <ion-button fill="outline" size="small" (click)="copy()" aria-label="Copiar enlace"><ion-icon slot="icon-only" name="copy-outline" /></ion-button>
+              <ion-button size="small" (click)="share()"><ion-icon slot="start" name="share-outline" />Invitar</ion-button>
+            </div>
+          </div>
 
           @if (!v.closed) {
-            <div class="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-              <ion-icon name="lock-closed-outline" class="mt-0.5" />
-              <span>Las porras se revelan al cierre ({{ time(v.closesAt) }}). Hasta entonces solo ves quién ha rellenado la suya.</span>
-            </div>
+            <div class="wh-notice"><ion-icon name="lock-closed-outline" /><span>Las porras se revelan al cierre ({{ time(v.closesAt) }}). Hasta entonces solo ves quién ha rellenado la suya.</span></div>
           } @else if (v.resultsLoaded && !v.resultsLoaded.seats) {
-            <div class="rounded-lg bg-slate-100 p-3 text-sm">Esperando los resultados oficiales para puntuar.</div>
+            <div class="wh-notice"><ion-icon name="time-outline" />Esperando los resultados oficiales para puntuar.</div>
           } @else if (v.resultsLoaded && !v.resultsLoaded.pact) {
-            <div class="rounded-lg bg-slate-100 p-3 text-sm">Los puntos del pactómetro llegarán cuando se conozca el pacto.</div>
+            <div class="wh-notice"><ion-icon name="time-outline" />Los puntos del pactómetro llegarán cuando se conozca el pacto.</div>
           }
 
-          <ion-list lines="full" class="rounded-lg">
-            @for (m of v.members; track m.userId) {
-              <ion-item [button]="v.closed && m.hasPrediction" [detail]="v.closed && m.hasPrediction"
-                        [routerLink]="v.closed && m.hasPrediction ? ['/liga', v.league.id, 'porra', m.userId] : null">
-                @if (v.closed && m.position) { <span slot="start" class="w-6 text-center font-bold">{{ m.position }}</span> }
-                <ion-label>
-                  <h3>{{ m.displayName }}</h3>
-                  @if (v.closed && m.hasPrediction) {
-                    <p>Escaños {{ m.seats }} · Pacto {{ m.pact }}</p>
+          <section class="flex flex-col gap-3">
+            <div class="flex items-baseline justify-between">
+              <h2 class="wh-h2 m-0">{{ v.closed ? 'Clasificación' : 'Participantes' }}</h2>
+              <span class="wh-muted text-[13px]">{{ done() }} de {{ v.members.length }} con porra</span>
+            </div>
+            <div class="wh-card overflow-hidden">
+              @for (m of v.members; track m.userId) {
+                <div class="wh-row" [class.wh-row-link]="v.closed && m.hasPrediction" (click)="open(m.userId, v.closed && m.hasPrediction)"
+                     [style.background]="m.userId === me() ? '#fbfaf6' : null">
+                  @if (v.closed && m.position) {
+                    <span class="wh-display wh-num w-7 shrink-0 text-center text-lg"
+                          [style.color]="m.position === 1 ? 'var(--wh-accent)' : 'var(--wh-ink-2)'">{{ m.position }}</span>
                   }
-                </ion-label>
-                @if (v.closed && m.hasPrediction) { <ion-badge slot="end">{{ m.total }}</ion-badge> }
-                @else if (!m.hasPrediction) { <ion-note slot="end">Sin porra</ion-note> }
-                @else { <ion-icon slot="end" name="checkmark-circle" color="success" /> }
-              </ion-item>
-            }
-          </ion-list>
+                  <span class="wh-avatar">{{ ini(m.displayName) }}</span>
+                  <div class="min-w-0 flex-1">
+                    <div class="truncate text-[15px] font-semibold">{{ m.displayName }}@if (m.userId === me()) { <span class="wh-muted font-normal"> · tú</span> }</div>
+                    @if (v.closed && m.hasPrediction) {
+                      <div class="wh-muted wh-num text-[12px]">{{ m.seats }} escaños + {{ m.pact }} pacto</div>
+                    }
+                  </div>
+                  @if (v.closed && m.hasPrediction) {
+                    <span class="wh-num text-[17px] font-semibold">{{ m.total }}</span>
+                    <ion-icon name="chevron-forward" class="wh-muted" />
+                  } @else if (!m.hasPrediction) {
+                    <span class="wh-pill">Sin porra</span>
+                  } @else {
+                    <span class="wh-pill wh-pill-ok"><ion-icon name="checkmark" />Lista</span>
+                  }
+                </div>
+              }
+            </div>
+          </section>
 
-          <ion-button fill="clear" color="danger" size="small" (click)="leave()">Salir de la liga</ion-button>
+          <ion-button fill="clear" color="danger" size="small" class="self-center" (click)="leave()">Salir de la liga</ion-button>
         </div>
-      } @else if (error()) { <p class="text-center text-red-600">{{ error() }}</p> }
-      @else { <div class="py-8 text-center"><ion-spinner /></div> }
+      } @else if (error()) { <div class="wh-page"><div class="wh-notice wh-notice-bad"><ion-icon name="alert-circle-outline" />{{ error() }}</div></div> }
+      @else { <div class="py-16 text-center"><ion-spinner name="dots" /></div> }
     </ion-content>
   `,
 })
 export class LeagueDetailPage implements OnInit {
   time = madridTime;
+  ini = initials;
   private api = inject(Api);
+  private auth = inject(Auth);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private alerts = inject(AlertController);
+  private toasts = inject(ToastController);
   view = signal<LeagueView | null>(null);
   error = signal('');
   private id = this.route.snapshot.paramMap.get('id')!;
+  me = () => this.auth.user()?.id;
+  done = () => this.view()?.members.filter((m) => m.hasPrediction).length ?? 0;
 
   async ngOnInit() {
     try { this.view.set(await this.api.get<LeagueView>(`/leagues/${this.id}`)); }
     catch (e) { this.error.set(e instanceof ApiError ? e.message : 'Error de red'); }
   }
 
-  async share() {
+  open(userId: string, can: boolean) { if (can) void this.router.navigate(['/liga', this.id, 'porra', userId]); }
+
+  private link() {
     const v = this.view()!;
-    const url = `${location.origin}/join/${v.league.inviteCode}`;
-    const text = `Únete a mi liga "${v.league.name}" en WhatsHub`;
-    try {
-      if (navigator.share) await navigator.share({ title: 'WhatsHub', text, url });
-      else { await navigator.clipboard.writeText(`${text}: ${url}`); (await this.alerts.create({ header: 'Enlace copiado', buttons: ['OK'] })).present(); }
-    } catch { /* cancelado */ }
+    return { url: `${location.origin}/join/${v.league.inviteCode}`, text: `Únete a mi liga «${v.league.name}» en WhatsHub` };
+  }
+  async copy() {
+    const { url, text } = this.link();
+    try { await navigator.clipboard.writeText(`${text}: ${url}`); } catch { return; }
+    (await this.toasts.create({ message: 'Enlace de invitación copiado', duration: 1800, position: 'top', icon: 'checkmark-circle' })).present();
+  }
+  async share() {
+    const { url, text } = this.link();
+    if (!navigator.share) return this.copy();
+    try { await navigator.share({ title: 'WhatsHub', text, url }); } catch { /* cancelado */ }
   }
 
   async leave() {
     const a = await this.alerts.create({
       header: '¿Salir de la liga?', message: 'Tu porra no se borra; solo dejas de aparecer aquí.',
-      buttons: ['Cancelar', { text: 'Salir', role: 'confirm' }],
+      buttons: [{ text: 'Cancelar', role: 'cancel' }, { text: 'Salir', role: 'confirm', cssClass: 'alert-danger' }],
     });
     await a.present();
     if ((await a.onDidDismiss()).role !== 'confirm') return;

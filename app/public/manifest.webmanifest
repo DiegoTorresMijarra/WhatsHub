@@ -56,7 +56,7 @@
   ],
   "lang": "es",
   "description": "Porra de las elecciones generales del 29N con ligas privadas",
-  "theme_color": "#b3202a",
-  "background_color": "#ffffff",
+  "theme_color": "#f6f4ef",
+  "background_color": "#f6f4ef",
   "orientation": "portrait"
 }

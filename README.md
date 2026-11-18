@@ -103,8 +103,18 @@ Sin `BREVO_API_KEY` el email se imprime en consola. Para enviarlo de verdad:
 1. **Lista de partidos**: ya cargada desde el CIS 3584 (16 partidos ≥0,2 % + Otros). Los `candidate` vacíos están por confirmar. Para cambiarla, edita `db/seed/parties.csv` (columnas `id,short_name,name,candidate,cis_pct,sort,is_other`; debe haber una fila `Otros` con `is_other=true`). Luego `npm run seed`. **Se rechaza si ya hay porras guardadas** (la lista queda congelada).
 2. **Hora de cierre**: por defecto `2026-11-29T19:00:00Z` (20:00 CET). Se guarda en la tabla `settings` (`closes_at`).
 
-## Resultados oficiales (admin)
-Entra con un email de `ADMIN_EMAILS` → **Ajustes → Resultados oficiales**. Sube o pega un CSV, pulsa **Validar** (vista previa, no guarda) y luego **Guardar**. Todos los rankings se recalculan solos.
+## Panel de administración
+Entra con un email de `ADMIN_EMAILS` → **Perfil → Panel de administración** (`/admin`):
+
+- **Resumen**: usuarios, porras, ligas, cuenta atrás del cierre, media de escaños por partido y planes A/B más repetidos (agregados, sin revelar porras individuales).
+- **Ligas**: todas las ligas con código, creador y porras rellenadas; al entrar en una, sus participantes (las puntuaciones solo tras el cierre).
+- **Usuarios**: todos los usuarios con email, ligas y si tienen porra.
+- **Resultados**: sube o pega un CSV, pulsa **Validar** (vista previa, no guarda) y luego **Guardar**. Todos los rankings se recalculan solos.
+
+## Reglas de la porra
+- Los escaños deben sumar 350.
+- Plan A y Plan B deben ser alternativas reales: no pueden ser idénticos ni *compatibles* (si los dos son de gobierno, ningún bloque —candidato + apoyos— puede contener al otro).
+- Al entrar por primera vez se pide un nombre visible (columna `users.name_confirmed`). **Tras actualizar, aplica `npm run migrate`** en bases existentes para crear esa columna.
 
 - **Escaños**: cabecera `party,seats`, un partido por fila (por `id` o nombre corto); lo que no esté en la lista va en «Otros»; debe sumar 350.
   ```

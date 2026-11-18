@@ -11,6 +11,22 @@ export function plansEqual(a: Plan, b: Plan): boolean {
   return normalizePlan(a) === normalizePlan(b);
 }
 
+/** Bloque de un plan de gobierno: candidato + apoyos. */
+export function planBlock(p: Plan): Set<string> {
+  return p.kind === 'repeat' ? new Set() : new Set([p.candidate, ...p.supporters]);
+}
+
+/**
+ * Plan A y Plan B deben ser alternativas reales: si los dos son de gobierno,
+ * ningún bloque puede contener al otro (PSOE+Sumar vs PSOE+Sumar+ERC no vale).
+ */
+export function plansCompatible(a: Plan, b: Plan): boolean {
+  if (a.kind === 'repeat' || b.kind === 'repeat') return a.kind === b.kind;
+  const A = planBlock(a), B = planBlock(b);
+  const within = (x: Set<string>, y: Set<string>) => [...x].every((v) => y.has(v));
+  return within(A, B) || within(B, A);
+}
+
 export function validateSeats(seats: SeatMap, parties: Party[]): string[] {
   const errors: string[] = [];
   const ids = new Set(parties.map((p) => p.id));
@@ -45,6 +61,11 @@ export function validatePrediction(pred: Prediction, parties: Party[]): string[]
     ...validatePlan(pred.planA, parties, 'Plan A'),
     ...validatePlan(pred.planB, parties, 'Plan B'),
   ];
-  if (errors.length === 0 && plansEqual(pred.planA, pred.planB)) errors.push('Plan A y Plan B no pueden ser idénticos');
+  if (errors.length === 0) {
+    if (plansEqual(pred.planA, pred.planB)) errors.push('Plan A y Plan B no pueden ser idénticos');
+    else if (plansCompatible(pred.planA, pred.planB)) {
+      errors.push('Plan A y Plan B no pueden ser compatibles: un bloque no puede contener al otro');
+    }
+  }
   return errors;
 }

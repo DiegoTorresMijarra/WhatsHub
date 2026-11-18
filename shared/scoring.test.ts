@@ -43,6 +43,14 @@ describe('validación', () => {
   it('A y B idénticos (el candidato cuenta como apoyo)', () => {
     expect(validatePrediction(pred(gov('A', ['B']), gov('A', ['A', 'B'])), parties)).toContain('Plan A y Plan B no pueden ser idénticos');
   });
+  it('A y B compatibles (un bloque contiene al otro) no vale', () => {
+    expect(validatePrediction(pred(gov('A', ['B']), gov('A', ['B', 'C'])), parties)[0]).toMatch(/compatibles/);
+    expect(validatePrediction(pred(gov('B', ['A', 'C']), gov('A', ['B'])), parties)[0]).toMatch(/compatibles/);
+  });
+  it('A y B solapados pero sin contenerse sí vale', () => {
+    expect(validatePrediction(pred(gov('A', ['B']), gov('A', ['C'])), parties)).toEqual([]);
+    expect(validatePrediction(pred(gov('A', ['B']), { kind: 'repeat' }), parties)).toEqual([]);
+  });
   it('"Otros" no puede ser candidato ni apoyo', () => {
     expect(validatePrediction(pred(gov('O', []), { kind: 'repeat' }), parties).length).toBeGreaterThan(0);
   });

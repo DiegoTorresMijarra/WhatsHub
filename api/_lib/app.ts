@@ -93,9 +93,9 @@ route('GET', '/me', async (req, _m, d) => json({ user: await requireUser(d, req)
 
 route('PATCH', '/me', async (req, _m, d) => {
   const u = await requireUser(d, req);
-  const name = str((await readJson(req)).displayName, 'displayName', 1, 40);
-  await d.db.query('UPDATE users SET display_name = $2 WHERE id = $1', [u.id, name]);
-  return json({ user: { ...u, displayName: name } });
+  const name = str((await readJson(req)).displayName, 'nombre', 2, 40).replace(/\s+/g, ' ');
+  await d.db.query('UPDATE users SET display_name = $2, name_confirmed = true WHERE id = $1', [u.id, name]);
+  return json({ user: { ...u, displayName: name, nameConfirmed: true } });
 });
 
 // ───────── Porra ─────────
@@ -103,7 +103,14 @@ route('GET', '/parties', async (_r, _m, d) => json({ parties: await getParties(d
 
 route('GET', '/prediction', async (req, _m, d) => {
   const u = await requireUser(d, req);
-  return json({ prediction: (await loadPredictions(d.db, [u.id])).get(u.id) ?? null });
+  const [preds, meta] = await Promise.all([
+    loadPredictions(d.db, [u.id]),
+    d.db.query('SELECT updated_at FROM predictions WHERE user_id = $1', [u.id]),
+  ]);
+  return json({
+    prediction: preds.get(u.id) ?? null,
+    updatedAt: meta[0] ? new Date(meta[0].updated_at).toISOString() : null,
+  });
 });
 
 route('PUT', '/prediction', async (req, _m, d) => {
@@ -290,6 +297,114 @@ route('PUT', '/admin/results/pact', async (req, _m, d) => {
     );
   }
   return json({ ok: true, dryRun, pact: plan });
+});
+
+// ───────── Admin (panel de consulta) ─────────
+route('GET', '/admin/overview', async (req, _m, d) => {
+  await requireAdmin(d, req);
+  const [closesAt, counts, avgSeats, predIds, results, recent] = await Promise.all([
+    getClosesAt(d.db),
+    d.db.query(`SELECT
+        (SELECT count(*)::int FROM users) AS users,
+        (SELECT count(*)::int FROM users WHERE name_confirmed) AS named,
+        (SELECT count(*)::int FROM predictions) AS predictions,
+        (SELECT count(*)::int FROM leagues) AS leagues,
+        (SELECT count(*)::int FROM league_members) AS memberships`),
+    d.db.query(`SELECT party_id, round(avg(seats), 1)::float AS avg, min(seats)::int AS min, max(seats)::int AS max
+                FROM prediction_seats GROUP BY party_id`),
+    d.db.query('SELECT user_id FROM predictions'),
+    loadResults(d.db),
+    d.db.query(`SELECT u.id, u.email, u.display_name, u.created_at, (p.user_id IS NOT NULL) AS has_prediction
+                FROM users u LEFT JOIN predictions p ON p.user_id = u.id ORDER BY u.created_at DESC LIMIT 6`),
+  ]);
+  // Planes más repetidos (agregado anónimo).
+  const preds = await loadPredictions(d.db, predIds.map((r) => r.user_id));
+  const tally = (slot: 'planA' | 'planB') => {
+    const m = new Map<string, { plan: Plan; count: number }>();
+    for (const p of preds.values()) {
+      const plan = p[slot];
+      const key = plan.kind === 'repeat' ? 'repeat' : `${plan.candidate}:${[...new Set([plan.candidate, ...plan.supporters])].sort().join(',')}`;
+      const cur = m.get(key) ?? { plan, count: 0 };
+      cur.count++;
+      m.set(key, cur);
+    }
+    return [...m.values()].sort((a, b) => b.count - a.count).slice(0, 5);
+  };
+  const c = counts[0];
+  return json({
+    closesAt: closesAt.toISOString(), closed: d.now() >= closesAt,
+    counts: { users: c.users, named: c.named, predictions: c.predictions, leagues: c.leagues, memberships: c.memberships },
+    results: { seats: !!results.seats, pact: !!results.pact },
+    avgSeats: Object.fromEntries(avgSeats.map((r) => [r.party_id, { avg: r.avg, min: r.min, max: r.max }])),
+    topPlans: { A: tally('planA'), B: tally('planB') },
+    recentUsers: recent.map((r) => ({
+      id: r.id, email: r.email, displayName: r.display_name ?? r.email.split('@')[0],
+      createdAt: new Date(r.created_at).toISOString(), hasPrediction: r.has_prediction,
+    })),
+  });
+});
+
+route('GET', '/admin/leagues', async (req, _m, d) => {
+  await requireAdmin(d, req);
+  const rows = await d.db.query(
+    `SELECT l.id, l.name, l.invite_code, l.created_at, o.email AS owner_email, o.display_name AS owner_name,
+            count(m.user_id)::int AS member_count, count(p.user_id)::int AS prediction_count
+     FROM leagues l JOIN users o ON o.id = l.owner_id
+     LEFT JOIN league_members m ON m.league_id = l.id
+     LEFT JOIN predictions p ON p.user_id = m.user_id
+     GROUP BY l.id, o.email, o.display_name ORDER BY l.created_at DESC`);
+  return json({
+    leagues: rows.map((r) => ({
+      id: r.id, name: r.name, inviteCode: r.invite_code, createdAt: new Date(r.created_at).toISOString(),
+      owner: { email: r.owner_email, displayName: r.owner_name ?? r.owner_email.split('@')[0] },
+      memberCount: r.member_count, predictionCount: r.prediction_count,
+    })),
+  });
+});
+
+route('GET', '/admin/leagues/:id', async (req, [id], d) => {
+  await requireAdmin(d, req);
+  if (!UUID.test(id)) throw new HttpError(404, 'Liga no encontrada');
+  const l = await d.db.query(
+    `SELECT l.id, l.name, l.invite_code, l.created_at, l.owner_id FROM leagues l WHERE l.id = $1`, [id]);
+  if (!l[0]) throw new HttpError(404, 'Liga no encontrada');
+  const [closesAt, members] = await Promise.all([
+    getClosesAt(d.db),
+    d.db.query(
+      `SELECT u.id, u.email, u.display_name, m.joined_at, p.updated_at
+       FROM league_members m JOIN users u ON u.id = m.user_id LEFT JOIN predictions p ON p.user_id = u.id
+       WHERE m.league_id = $1 ORDER BY m.joined_at`, [id]),
+  ]);
+  const closed = d.now() >= closesAt;
+  const preds = closed ? await loadPredictions(d.db, members.map((m) => m.id)) : new Map();
+  const results = closed ? await loadResults(d.db) : null;
+  return json({
+    league: { id: l[0].id, name: l[0].name, inviteCode: l[0].invite_code, createdAt: new Date(l[0].created_at).toISOString() },
+    closed,
+    members: members.map((m) => ({
+      userId: m.id, email: m.email, displayName: m.display_name ?? m.email.split('@')[0],
+      isOwner: m.id === l[0].owner_id, joinedAt: new Date(m.joined_at).toISOString(),
+      predictionUpdatedAt: m.updated_at ? new Date(m.updated_at).toISOString() : null,
+      ...(results && preds.has(m.id) ? { score: scorePrediction(preds.get(m.id)!, results) } : {}),
+    })),
+  });
+});
+
+route('GET', '/admin/users', async (req, _m, d) => {
+  await requireAdmin(d, req);
+  const rows = await d.db.query(
+    `SELECT u.id, u.email, u.display_name, u.name_confirmed, u.created_at, p.updated_at,
+            coalesce(array_agg(l.name ORDER BY l.name) FILTER (WHERE l.id IS NOT NULL), '{}') AS leagues
+     FROM users u LEFT JOIN predictions p ON p.user_id = u.id
+     LEFT JOIN league_members m ON m.user_id = u.id LEFT JOIN leagues l ON l.id = m.league_id
+     GROUP BY u.id, p.updated_at ORDER BY u.created_at DESC`);
+  return json({
+    users: rows.map((r) => ({
+      id: r.id, email: r.email, displayName: r.display_name ?? r.email.split('@')[0], nameConfirmed: r.name_confirmed,
+      isAdmin: d.adminEmails.includes(r.email), createdAt: new Date(r.created_at).toISOString(),
+      predictionUpdatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : null, leagues: r.leagues,
+    })),
+  });
 });
 
 // ───────── Entrada ─────────

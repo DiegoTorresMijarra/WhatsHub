@@ -1,56 +1,80 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Api, ApiError } from '../core/api';
 import { IONIC } from '../core/ionic';
-import { Party, Plan, Prediction, Score } from '../core/models';
+import { Party, Prediction, Score } from '../core/models';
+import { blockSeats, describePlan, partyColor } from '../core/parties';
+import { Hemicycle } from '../ui/hemicycle';
 
 @Component({
   selector: 'page-participant',
-  imports: [...IONIC],
+  imports: [Hemicycle, ...IONIC],
   template: `
-    <ion-header>
+    <ion-header class="ion-no-border">
       <ion-toolbar>
         <ion-buttons slot="start"><ion-back-button defaultHref="/ligas" text="" /></ion-buttons>
         <ion-title>{{ data()?.user?.displayName ?? 'Porra' }}</ion-title>
       </ion-toolbar>
     </ion-header>
-    <ion-content class="ion-padding">
+    <ion-content>
       @if (data(); as d) {
-        <div class="mx-auto flex max-w-xl flex-col gap-4">
-          <ion-card class="m-0"><ion-card-content class="flex justify-around text-center">
-            <div><div class="text-xs opacity-70">Escaños</div><div class="text-xl font-bold text-black">{{ d.score.seats }}</div></div>
-            <div><div class="text-xs opacity-70">Pacto</div><div class="text-xl font-bold text-black">{{ d.score.pact }}</div></div>
-            <div><div class="text-xs opacity-70">Total</div><div class="text-xl font-bold text-red-700">{{ d.score.total }}</div></div>
-          </ion-card-content></ion-card>
+        <div class="wh-page">
+          <div class="wh-card grid grid-cols-3 divide-x divide-[color:var(--wh-line)] py-4 text-center">
+            <div><div class="wh-stat-label">Escaños</div><div class="wh-stat-value mt-1.5">{{ d.score.seats }}</div></div>
+            <div><div class="wh-stat-label">Pacto</div><div class="wh-stat-value mt-1.5">{{ d.score.pact }}</div></div>
+            <div><div class="wh-stat-label">Total</div><div class="wh-stat-value mt-1.5" style="color: var(--wh-accent)">{{ d.score.total }}</div></div>
+          </div>
 
-          <section>
-            <h2 class="mb-2 font-bold">Escaños</h2>
-            <ion-list lines="full" class="rounded-lg">
+          <section class="wh-card wh-card-pad">
+            <div class="wh-eyebrow mb-3">Reparto</div>
+            <wh-hemicycle [seats]="d.prediction.seats" [parties]="parties()" [centerValue]="350" centerLabel="escaños" [legend]="false" />
+            <div class="mt-4">
               @for (p of parties(); track p.id) {
-                <ion-item><ion-label>{{ p.shortName }}</ion-label><ion-note slot="end" class="text-base font-bold">{{ d.prediction.seats[p.id] ?? 0 }}</ion-note></ion-item>
+                <div class="flex items-center gap-2.5 border-0 border-t border-solid border-[color:var(--wh-line)] py-2 text-sm first:border-t-0">
+                  <span class="wh-dot" [style.background]="color(p)"></span>
+                  <span class="flex-1">{{ p.shortName }}</span>
+                  <span class="wh-num font-semibold">{{ d.prediction.seats[p.id] ?? 0 }}</span>
+                </div>
               }
-            </ion-list>
+            </div>
           </section>
 
-          <section>
-            <h2 class="mb-2 font-bold">Pactómetro</h2>
-            <ion-list lines="full" class="rounded-lg">
-              <ion-item><ion-label><p>Plan A</p><h3>{{ describe(d.prediction.planA) }}</h3></ion-label></ion-item>
-              <ion-item><ion-label><p>Plan B</p><h3>{{ describe(d.prediction.planB) }}</h3></ion-label></ion-item>
-            </ion-list>
+          <section class="wh-card overflow-hidden">
+            <div class="wh-eyebrow px-5 pt-5 pb-2">Pactómetro</div>
+            @for (row of plans(); track row.slot) {
+              <div class="wh-row">
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[13px] font-bold"
+                      [style.background]="row.slot === 'A' ? 'var(--wh-ink)' : 'var(--wh-sunken)'"
+                      [style.color]="row.slot === 'A' ? '#fff' : 'var(--wh-ink-2)'">{{ row.slot }}</span>
+                <div class="min-w-0 flex-1">
+                  <div class="text-[15px] font-semibold">{{ row.text.title }}</div>
+                  <div class="wh-muted text-[13px]">{{ row.text.detail }}</div>
+                </div>
+                @if (row.seats) { <span class="wh-num text-sm font-semibold">{{ row.seats }}</span> }
+              </div>
+            }
           </section>
         </div>
-      } @else if (error()) { <p class="text-center text-red-600">{{ error() }}</p> }
-      @else { <div class="py-8 text-center"><ion-spinner /></div> }
+      } @else if (error()) { <div class="wh-page"><div class="wh-notice wh-notice-bad"><ion-icon name="alert-circle-outline" />{{ error() }}</div></div> }
+      @else { <div class="py-16 text-center"><ion-spinner name="dots" /></div> }
     </ion-content>
   `,
 })
 export class ParticipantPage implements OnInit {
+  color = partyColor;
   private api = inject(Api);
   private route = inject(ActivatedRoute);
   data = signal<{ user: { displayName: string }; prediction: Prediction; score: Score } | null>(null);
   parties = signal<Party[]>([]);
   error = signal('');
+  plans = computed(() => {
+    const d = this.data();
+    if (!d) return [];
+    return (['A', 'B'] as const).map((slot) => {
+      const plan = slot === 'A' ? d.prediction.planA : d.prediction.planB;
+      return { slot, text: describePlan(plan, this.parties()), seats: blockSeats(plan, d.prediction.seats) };
+    });
+  });
 
   async ngOnInit() {
     const { id, userId } = this.route.snapshot.params;
@@ -62,12 +86,5 @@ export class ParticipantPage implements OnInit {
       this.data.set(d);
       this.parties.set(p.parties);
     } catch (e) { this.error.set(e instanceof ApiError ? e.message : 'Error de red'); }
-  }
-
-  describe(plan: Plan): string {
-    if (plan.kind === 'repeat') return 'Repetición electoral';
-    const name = (id: string) => this.parties().find((p) => p.id === id)?.shortName ?? id;
-    const others = [...new Set(plan.supporters)].filter((s) => s !== plan.candidate).map(name);
-    return `${name(plan.candidate)} (investidura)${others.length ? ' + ' + others.join(', ') : ''}`;
   }
 }

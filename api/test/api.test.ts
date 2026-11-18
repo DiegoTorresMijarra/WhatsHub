@@ -72,11 +72,31 @@ describe('porra', () => {
     const same = await call('PUT', '/prediction', { cookie: c, body: { ...goodPrediction, planB: goodPrediction.planA } });
     expect(same.body.errors[0]).toMatch(/idénticos/);
   });
+  it('rechaza planes compatibles (un bloque contiene al otro)', async () => {
+    const { call, login } = await setup();
+    const c = await login('a@x.es');
+    const r = await call('PUT', '/prediction', { cookie: c, body: { ...goodPrediction, planB: { kind: 'government', candidate: 'psoe', supporters: ['vox', 'pp'] } } });
+    expect(r.status).toBe(422);
+    expect(r.body.errors[0]).toMatch(/compatibles/);
+  });
   it('403 tras el cierre', async () => {
     const { call, login, state } = await setup();
     const c = await login('a@x.es');
     state.now = CLOSES;
     expect((await call('PUT', '/prediction', { cookie: c, body: goodPrediction })).status).toBe(403);
+  });
+});
+
+describe('nombre visible', () => {
+  it('al entrar no está confirmado; PATCH /me lo confirma', async () => {
+    const { call, login } = await setup();
+    const c = await login('a@x.es');
+    const me = (await call('GET', '/me', { cookie: c })).body.user;
+    expect(me.nameConfirmed).toBe(false);
+    expect((await call('PATCH', '/me', { cookie: c, body: { displayName: ' ' } })).status).toBe(400);
+    const r = await call('PATCH', '/me', { cookie: c, body: { displayName: '  Diego   T. ' } });
+    expect(r.body.user).toMatchObject({ displayName: 'Diego T.', nameConfirmed: true });
+    expect((await call('GET', '/me', { cookie: c })).body.user.nameConfirmed).toBe(true);
   });
 });
 
@@ -177,6 +197,29 @@ describe('admin y resultados', () => {
     expect(byName.a.pact).toBe(1000);
     expect(byName.b.pact).toBe(500);
     expect(m[0].displayName).toBe('a');
+  });
+  it('panel: resumen, ligas, detalle y usuarios (solo admin)', async () => {
+    const { call, login } = await setup();
+    const a = await login('a@x.es');
+    const b = await login('b@x.es');
+    const adm = await login('admin@x.es');
+    for (const p of ['/admin/overview', '/admin/leagues', '/admin/users']) expect((await call('GET', p, { cookie: a })).status).toBe(403);
+    const { id, inviteCode } = (await call('POST', '/leagues', { cookie: a, body: { name: 'Liga' } })).body.league;
+    await call('POST', '/leagues/join', { cookie: b, body: { code: inviteCode } });
+    await call('PUT', '/prediction', { cookie: a, body: goodPrediction });
+    const ov = (await call('GET', '/admin/overview', { cookie: adm })).body;
+    expect(ov.counts).toMatchObject({ users: 3, predictions: 1, leagues: 1, memberships: 2 });
+    expect(ov.avgSeats.psoe.avg).toBe(140);
+    expect(ov.topPlans.A[0].count).toBe(1);
+    const ls = (await call('GET', '/admin/leagues', { cookie: adm })).body.leagues;
+    expect(ls[0]).toMatchObject({ name: 'Liga', memberCount: 2, predictionCount: 1, owner: { email: 'a@x.es' } });
+    const det = (await call('GET', `/admin/leagues/${id}`, { cookie: adm })).body;
+    expect(det.members.map((m: any) => m.email)).toEqual(['a@x.es', 'b@x.es']);
+    expect(det.members[0].isOwner).toBe(true);
+    expect(JSON.stringify(det)).not.toMatch(/planA|"seats"/);
+    const us = (await call('GET', '/admin/users', { cookie: adm })).body.users;
+    expect(us.find((u: any) => u.email === 'a@x.es').leagues).toEqual(['Liga']);
+    expect(us.find((u: any) => u.email === 'admin@x.es').isAdmin).toBe(true);
   });
   it('CSRF: Origin ajeno rechazado', async () => {
     const { call } = await setup();

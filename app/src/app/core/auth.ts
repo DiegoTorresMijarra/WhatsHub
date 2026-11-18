@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Router, CanActivateFn } from '@angular/router';
 import { Api, ApiError } from './api';
 
-export interface User { id: string; email: string; displayName: string; isAdmin: boolean }
+export interface User { id: string; email: string; displayName: string; nameConfirmed: boolean; isAdmin: boolean }
 const JOIN_KEY = 'wh_join';
 
 @Injectable({ providedIn: 'root' })
@@ -36,8 +36,15 @@ export class Auth {
     await this.afterLogin();
   }
 
-  /** Si había una invitación pendiente (enlace /join/CÓDIGO), se canjea tras el login. */
+  /**
+   * Tras el login: primero se pide el nombre (si no lo ha elegido nunca); después,
+   * si había una invitación pendiente (enlace /join/CÓDIGO), se canjea. Si no, al inicio.
+   */
   async afterLogin() {
+    if (!this.user()?.nameConfirmed) {
+      await this.router.navigate(['/bienvenida'], { replaceUrl: true });
+      return;
+    }
     const code = localStorage.getItem(JOIN_KEY);
     if (code) {
       localStorage.removeItem(JOIN_KEY);
@@ -47,7 +54,7 @@ export class Auth {
         return;
       } catch { /* código inválido: seguimos al inicio */ }
     }
-    await this.router.navigate(['/ligas'], { replaceUrl: true });
+    await this.router.navigate(['/inicio'], { replaceUrl: true });
   }
 
   setPendingJoin(code: string) { localStorage.setItem(JOIN_KEY, code); }
@@ -61,11 +68,19 @@ export class Auth {
 
 export const authGuard: CanActivateFn = async () => {
   const router = inject(Router);
+  const u = await inject(Auth).load();
+  if (!u) return router.createUrlTree(['/login']);
+  return u.nameConfirmed ? true : router.createUrlTree(['/bienvenida']);
+};
+
+/** Solo exige sesión (para la pantalla de elegir nombre). */
+export const sessionGuard: CanActivateFn = async () => {
+  const router = inject(Router);
   return (await inject(Auth).load()) ? true : router.createUrlTree(['/login']);
 };
 
 export const adminGuard: CanActivateFn = async () => {
   const router = inject(Router);
   const u = await inject(Auth).load();
-  return u?.isAdmin ? true : router.createUrlTree(['/ligas']);
+  return u?.isAdmin ? true : router.createUrlTree(['/inicio']);
 };

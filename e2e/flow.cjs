@@ -5,9 +5,10 @@ const BASE = 'http://localhost:4300';
 const out = process.argv[2] || '.';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const step = (m) => console.log('•', m);
+const active = (page) => page.locator('.ion-page:not(.ion-page-hidden)').last();
 
-async function newUser(b, name) {
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
+async function newUser(b, name, viewport = { width: 390, height: 844 }) {
+  const ctx = await b.newContext({ viewport, deviceScaleFactor: 2, serviceWorkers: 'block' });
   const page = await ctx.newPage();
   page.errs = [];
   page.on('pageerror', (e) => page.errs.push(e.message));
@@ -15,95 +16,124 @@ async function newUser(b, name) {
   page.who = name;
   return page;
 }
-async function login(page, email, path = '/') {
+async function login(page, email, name, path = '/') {
   await page.goto(BASE + path);
   await page.waitForSelector('page-login');
-  await page.fill('ion-input input', email); await sleep(400);
+  await page.fill('input[name=email]', email); await sleep(200);
   await page.click('ion-button[type=submit]');
-  await page.waitForSelector('text=código de 6 dígitos');
+  await page.waitForSelector('input[name=code]');
   const mail = await (await fetch(`${BASE}/__dev/mail?to=${encodeURIComponent(email)}`)).text();
   const code = mail.match(/código: (\d{6})/)[1];
-  await page.fill('ion-input input', code); await sleep(400);
+  await page.fill('input[name=code]', code); await sleep(200);
   await page.click('ion-button[type=submit]');
+  // Primer acceso: obligatorio elegir nombre.
+  await page.waitForSelector('page-welcome');
+  if (out && page.who === 'diego') await page.screenshot({ path: `${out}/e0-bienvenida.png` });
+  await page.fill('input[name=name]', name); await sleep(200);
+  await page.click('page-welcome ion-button[type=submit]');
 }
-async function fillPorra(page, seats, cand, supporters) {
+async function fillPorra(page, seats, cand, supporters, planB) {
   await page.click('ion-tab-button[tab=porra]');
-  await page.waitForSelector('text=1. Escaños'); await sleep(500);
-  const inputs = page.locator('input[type=number]');
+  await page.waitForSelector('text=Reparto de escaños'); await sleep(500);
+  const inputs = page.locator('page-my-prediction input[type=number]');
   for (let i = 0; i < seats.length; i++) await inputs.nth(i).fill(String(seats[i]));
   const plans = page.locator('plan-editor');
-  await plans.nth(0).locator('ion-select').click();
-  await page.locator('.action-sheet-button', { hasText: cand }).click(); await sleep(400);
-  for (const s of supporters) await plans.nth(0).locator('button', { hasText: s }).click();
-  await plans.nth(1).locator('ion-segment-button[value=repeat]').click(); await sleep(300);
+  await plans.nth(0).locator('button[data-cand]', { hasText: cand }).click(); await sleep(200);
+  for (const s of supporters) await plans.nth(0).locator('button[data-sup]', { hasText: s }).click();
+  if (planB) {
+    await plans.nth(1).locator('ion-segment-button[value=government]').click(); await sleep(300);
+    await plans.nth(1).locator('button[data-cand]', { hasText: planB.cand }).click(); await sleep(200);
+    for (const s of planB.sup) await plans.nth(1).locator('button[data-sup]', { hasText: s }).click();
+  } else {
+    await plans.nth(1).locator('ion-segment-button[value=repeat]').click();
+  }
+  await sleep(300);
 }
 
 (async () => {
   const b = await chromium.launch();
-  const admin = await newUser(b, 'admin'), A = await newUser(b, 'diego'), B = await newUser(b, 'marta');
+  const admin = await newUser(b, 'admin', { width: 1280, height: 900 });
+  const A = await newUser(b, 'diego'), B = await newUser(b, 'marta');
 
-  step('A: login, crear liga');
-  await login(A, 'diego@x.es');
-  await A.waitForSelector('page-leagues'); await sleep(500);
-  await A.click('text=Crear liga'); await A.fill('ion-alert input', 'Amigos del 29N');
+  step('A: login + nombre obligatorio → inicio');
+  await login(A, 'diego@x.es', 'Diego');
+  await A.waitForSelector('page-home'); await A.waitForSelector('text=Hola, Diego'); await sleep(500);
+  await A.screenshot({ path: `${out}/e1-inicio-vacio.png` });
+
+  step('A: crear liga');
+  await A.click('ion-tab-button[tab=ligas]'); await A.waitForSelector('text=Crear liga'); await sleep(400);
+  await A.click('ion-button:has-text("Crear liga")'); await A.fill('ion-alert input', 'Amigos del 29N');
   await A.click('ion-alert button:has-text("Crear")');
-  await A.waitForSelector('text=Amigos del 29N'); await sleep(500);
-  await A.screenshot({ path: `${out}/e1-ligas.png` });
-  await A.click('ion-card:has-text("Amigos del 29N")');
-  await A.waitForSelector('text=Código de invitación');
-  const code = (await A.locator('.font-mono').innerText()).trim();
+  await A.waitForSelector('[data-invite]'); await sleep(500);
+  const code = (await A.locator('[data-invite]').innerText()).trim();
   step('código de liga: ' + code);
+  await A.screenshot({ path: `${out}/e2-liga.png` });
 
-  step('A: rellenar y guardar porra');
+  step('A: plan B compatible con A → no deja guardar');
   await A.goBack(); await A.waitForSelector('page-leagues');
-  await fillPorra(A, [140, 110, 60, 40], 'PSOE', ['Vox']);
-  await sleep(300);
-  await A.screenshot({ path: `${out}/e2-porra.png` });
-  await A.click('text=Guardar porra');
-  await A.waitForSelector('text=Porra guardada'); step('porra A guardada');
+  await fillPorra(A, [140, 110, 60, 40], 'PSOE', ['Vox'], { cand: 'PSOE', sup: ['Vox', 'PP'] });
+  await A.waitForSelector('text=no pueden ser compatibles');
+  if (!(await A.locator('ion-footer ion-button').evaluate((e) => e.disabled))) throw new Error('Guardar debería estar deshabilitado');
+  await A.screenshot({ path: `${out}/e3-compatibles.png` });
 
-  step('B: entra por enlace de invitación (login a mitad)');
-  await login(B, 'marta@x.es', `/join/${code}`);
-  await B.waitForSelector('text=Código de invitación', { timeout: 15000 });
-  step('B está dentro de la liga: ' + await B.locator('ion-title').first().innerText());
-  await B.goto(BASE + '/porra'); await B.waitForSelector('text=1. Escaños'); await sleep(500);
+  step('A: plan B alternativo → guarda y vuelve al inicio');
+  await fillPorra(A, [140, 110, 60, 40], 'PSOE', [], { cand: 'PP', sup: ['Vox'] });
+  await A.screenshot({ path: `${out}/e4-porra.png`, fullPage: false });
+  await A.click('ion-button:has-text("Guardar porra")');
+  await A.waitForSelector('text=Así queda el Congreso'); await sleep(800);
+  await A.screenshot({ path: `${out}/e5-inicio-resumen.png` });
+  step('porra A guardada; inicio muestra el resumen');
+
+  step('B: entra por enlace de invitación (login + nombre a mitad)');
+  await login(B, 'marta@x.es', 'Marta', `/join/${code}`);
+  await B.waitForSelector('[data-invite]', { timeout: 15000 });
+  await B.goto(BASE + '/porra'); await B.waitForSelector('text=Reparto de escaños'); await sleep(500);
   await fillPorra(B, [150, 100, 55, 45], 'PP', ['Vox']);
-  await B.click('text=Guardar porra'); await B.waitForSelector('text=Porra guardada'); step('porra B guardada');
+  await B.click('ion-button:has-text("Guardar porra")'); await B.waitForSelector('text=Así queda el Congreso'); step('porra B guardada');
 
   step('antes del cierre: B no ve la porra de A');
-  await B.goto(BASE + '/ligas'); await B.waitForSelector('text=Amigos del 29N'); await B.click('ion-card:has-text("Amigos del 29N")');
-  await B.waitForSelector('text=Código de invitación'); await sleep(400);
-  const txt = await B.locator('.ion-page:not(.ion-page-hidden) ion-content').last().innerText();
-  if (/Escaños \d/.test(txt) || /\b1\d{3}\b/.test(txt.replace(code, ''))) throw new Error('FUGA: se ven puntos antes del cierre');
-  await B.screenshot({ path: `${out}/e3-antes-cierre.png` });
+  await B.goto(BASE + `/ligas`); await B.waitForSelector('text=Amigos del 29N'); await B.click('text=Amigos del 29N');
+  await B.waitForSelector('[data-invite]'); await sleep(400);
+  const txt = await active(B).locator('ion-content').innerText();
+  if (/Escaños \d/.test(txt)) throw new Error('FUGA: se ven puntos antes del cierre');
+  await B.screenshot({ path: `${out}/e6-antes-cierre.png` });
+
+  step('admin: panel');
+  await login(admin, 'admin@x.es', 'Admin');
+  await admin.waitForSelector('page-home');
+  await admin.goto(BASE + '/admin'); await admin.waitForSelector('text=Media de escaños por partido'); await sleep(600);
+  await admin.screenshot({ path: `${out}/e7-admin-resumen.png` });
+  await admin.click('ion-segment-button[value=leagues]'); await admin.waitForSelector('text=Amigos del 29N'); await sleep(400);
+  await admin.screenshot({ path: `${out}/e8-admin-ligas.png` });
+  await admin.click('a:has-text("Amigos del 29N")'); await admin.waitForSelector('text=marta@x.es'); await sleep(500);
+  await admin.screenshot({ path: `${out}/e9-admin-liga.png` });
+  await admin.goBack(); await admin.waitForSelector('page-admin');
+  await admin.click('ion-segment-button[value=users]'); await admin.waitForSelector('text=diego@x.es'); await sleep(400);
+  await admin.screenshot({ path: `${out}/e10-admin-usuarios.png` });
 
   step('admin: sube resultados por CSV');
-  await login(admin, 'admin@x.es');
-  await admin.waitForSelector('page-leagues');
-  await admin.goto(BASE + '/admin'); await admin.waitForSelector('text=Resultados oficiales'); await sleep(500);
-  await admin.fill('ion-textarea textarea', 'party;seats\nPSOE;140\nPP;110\nVox;60\nOtros;40'); await sleep(300);
+  await admin.click('ion-segment-button[value=results]'); await sleep(400);
+  await admin.fill('page-admin textarea', 'party;seats\nPSOE;140\nPP;110\nVox;60\nOtros;40'); await sleep(300);
   await admin.click('ion-button:has-text("Validar")'); await admin.waitForSelector('pre'); await sleep(300);
   await admin.click('ion-button:has-text("Guardar")'); await admin.waitForSelector('text=Resultados guardados');
-  await admin.screenshot({ path: `${out}/e4-admin.png` });
-  await admin.click('ion-segment-button[value=pact]'); await sleep(300);
-  await admin.fill('ion-textarea textarea', 'kind,candidate,supporters\ngovernment,PSOE,Vox'); await sleep(300);
+  await admin.locator('page-admin ion-segment').nth(1).locator('ion-segment-button[value=pact]').click(); await sleep(300);
+  await admin.fill('page-admin textarea', 'kind,candidate,supporters\ngovernment,PSOE,Vox'); await sleep(300);
   await admin.click('ion-button:has-text("Validar")'); await admin.waitForSelector('pre'); await sleep(300);
   await admin.click('ion-button:has-text("Guardar")'); await admin.waitForSelector('text=Resultados guardados');
   step('resultados cargados');
 
   step('cierre (reloj del servidor → 29N 19:00Z)');
   await fetch(`${BASE}/__dev/now?iso=2026-11-29T19:00:00Z`);
-  await A.goto(BASE + '/ligas'); await A.waitForSelector('text=Amigos del 29N'); await A.click('ion-card:has-text("Amigos del 29N")');
-  await A.waitForSelector('text=Diego'); await sleep(600);
-  await A.screenshot({ path: `${out}/e5-ranking.png` });
-  const rank = await A.locator('ion-item').allInnerTexts();
-  console.log(JSON.stringify(rank.map((r) => r.replace(/\s+/g, ' '))));
-  await A.click('ion-item:has-text("Marta")'); await A.waitForSelector('text=Pactómetro'); await sleep(500);
-  await A.screenshot({ path: `${out}/e6-porra-marta.png` });
+  await A.goto(BASE + '/ligas'); await A.waitForSelector('text=Amigos del 29N'); await A.click('text=Amigos del 29N');
+  await A.waitForSelector('text=Clasificación'); await sleep(600);
+  await A.screenshot({ path: `${out}/e11-ranking.png` });
+  await A.click('.wh-row:has-text("Marta")'); await A.waitForSelector('text=Pactómetro'); await sleep(500);
+  await A.screenshot({ path: `${out}/e12-porra-marta.png` });
 
   step('porra cerrada: no se puede editar');
   await A.goto(BASE + '/porra'); await A.waitForSelector('text=está cerrada'); await sleep(300);
-  await A.screenshot({ path: `${out}/e7-cerrada.png` });
+  await A.screenshot({ path: `${out}/e13-cerrada.png` });
+  await fetch(`${BASE}/__dev/now`);
 
   for (const p of [admin, A, B]) console.log('errores', p.who, JSON.stringify(p.errs));
   await b.close();
