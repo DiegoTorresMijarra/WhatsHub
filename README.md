@@ -3,7 +3,7 @@
 PWA mobile-first para una **porra de las elecciones generales de España del 29N de 2026** (350 escaños) con **ligas privadas**.
 
 - **App**: Ionic + Angular (PWA), Tailwind CSS (con `preflight` desactivado, lo resetea Ionic).
-- **API**: funciones serverless de Vercel (`api/[...path].ts`).
+- **API**: funciones serverless de Vercel (`api/handler.ts`).
 - **Base de datos**: Postgres en Neon.
 - **Email (login mágico)**: Brevo.
 
@@ -145,7 +145,7 @@ Todos los pesos están en **un único archivo**: [`shared/scoring.config.ts`](sh
 **Estructura**
 ```
 app/      Ionic + Angular (PWA). Alias @shared/* hacia ../shared
-api/      Función serverless (api/[...path].ts) y lógica en api/_lib/
+api/      Función serverless (api/handler.ts) y lógica en api/_lib/
 shared/   Tipos, validaciones y scoring, usados por app y API
 db/       schema.sql y seed/parties.csv
 scripts/  migrate, seed y dev-server (con endpoints /__dev/* solo para desarrollo/E2E)

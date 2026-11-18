@@ -297,7 +297,9 @@ export function createApp(deps: Deps) {
   return async (req: Request): Promise<Response> => {
     try {
       const url = new URL(req.url);
-      const path = url.pathname.replace(/^\/api/, '').replace(/\/+$/, '') || '/';
+      // En Vercel, un rewrite manda todo /api/* a la función y pasa la ruta original en `__p`.
+      const forwarded = url.searchParams.get('__p');
+      const path = (forwarded !== null ? `/${forwarded}` : url.pathname.replace(/^\/api/, '')).replace(/\/+$/, '') || '/';
       if (req.method !== 'GET') {
         // Defensa CSRF adicional a SameSite=Lax: el Origin, si viene, debe ser el de la app.
         const origin = req.headers.get('origin');

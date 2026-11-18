@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { CLOSES, goodPrediction, setup } from './helpers';
 
+describe('enrutado en Vercel (rewrite → /api/handler?__p=ruta)', () => {
+  it('resuelve rutas profundas a partir de __p', async () => {
+    const { call } = await setup();
+    expect((await call('GET', '/handler?__p=config')).status).toBe(200);
+    const r = await call('POST', '/handler?__p=auth/logout');
+    expect(r.status).toBe(200);
+    expect((await call('GET', '/handler?__p=leagues/no-existe')).status).toBe(401);
+  });
+});
+
 describe('auth', () => {
   it('enlace mágico crea sesión; el token es de un solo uso', async () => {
     const { call, mails } = await setup();

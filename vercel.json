@@ -1,6 +1,19 @@
 {
   "buildCommand": "npm --prefix app ci && npm --prefix app run build",
   "outputDirectory": "app/dist/app/browser",
-  "functions": { "api/[...path].ts": { "maxDuration": 15 } },
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
+  "functions": {
+    "api/handler.ts": {
+      "maxDuration": 15
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/:path((?!handler$).+)",
+      "destination": "/api/handler?__p=:path"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ]
 }
