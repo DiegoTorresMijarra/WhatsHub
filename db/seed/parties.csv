@@ -1,6 +1,22 @@
+# Fuente: CIS, estudio nº 3584 "Estimación de voto preelectoral. Elecciones generales 2026" (N=45.074).
+# Lista congelada: partidos con >=0,2 % de estimación de voto (sobre voto válido). cis_pct = esa estimación.
+# "En blanco" (0,5 %) no es un partido y se excluye; "Otros partidos" (3,4 %) es la fila "Otros".
+# candidate: solo informativo. Vacío donde no está confirmado: completar con el candidato oficial.
 id,short_name,name,candidate,cis_pct,sort,is_other
-# PLACEHOLDER: completar con la tabla del CIS 3584 (partidos >=0,2%) y congelar.
 psoe,PSOE,Partido Socialista Obrero Español,Pedro Sánchez,33.3,1,false
 pp,PP,Partido Popular,Alberto Núñez Feijóo,25.5,2,false
 vox,Vox,Vox,Santiago Abascal,18.4,3,false
-otros,Otros,Otros,,0,99,true
+frente-amplio,Frente Amplio,Frente Amplio,,4.7,4,false
+erc-podemos,ERC-Podemos,ERC-Podemos,,3.1,5,false
+eh-bildu,EH Bildu,EH Bildu,,1.8,6,false
+compromis,Compromís,Compromís: Front Valencià,,1.6,7,false
+adelante-andalucia,Adelante Andalucía,Adelante Andalucía,,1.5,8,false
+salf,SALF,SALF,,1.4,9,false
+junts,Junts,Junts per Catalunya,,1.2,10,false
+podemos,Podemos,Podemos,,1.1,11,false
+bng,BNG,Bloque Nacionalista Galego,,1.0,12,false
+eaj-pnv,PNV,EAJ-PNV,,0.7,13,false
+upc,UPC,UPC,,0.4,14,false
+ara-mes,Ara Més,Ara Més-Front Ampli,,0.2,15,false
+cc-pc,CC-PC,CC-Municipalistas / Primero Canarias,,0.2,16,false
+otros,Otros,Otros partidos,,3.4,99,true

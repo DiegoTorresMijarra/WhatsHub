@@ -1,6 +1,6 @@
 import {
   IonAlert, IonBackButton, IonBadge, IonButton, IonButtons, IonCard, IonCardContent, IonCheckbox, IonContent,
-  IonHeader, IonIcon, IonInput, IonItem, IonLabel, IonList, IonNote, IonRefresher, IonRefresherContent, IonSegment,
+  IonFooter, IonHeader, IonIcon, IonInput, IonItem, IonLabel, IonList, IonNote, IonRefresher, IonRefresherContent, IonSegment,
   IonSegmentButton, IonSelect, IonSelectOption, IonSpinner, IonTabBar, IonTabButton, IonTabs, IonTextarea,
   IonTitle, IonToolbar, IonRouterOutlet, IonApp,
 } from '@ionic/angular';
@@ -13,7 +13,7 @@ export function registerIcons() {
 
 export const IONIC = [
   IonAlert, IonBackButton, IonBadge, IonButton, IonButtons, IonCard, IonCardContent, IonCheckbox, IonContent,
-  IonHeader, IonIcon, IonInput, IonItem, IonLabel, IonList, IonNote, IonRefresher, IonRefresherContent, IonSegment,
+  IonFooter, IonHeader, IonIcon, IonInput, IonItem, IonLabel, IonList, IonNote, IonRefresher, IonRefresherContent, IonSegment,
   IonSegmentButton, IonSelect, IonSelectOption, IonSpinner, IonTabBar, IonTabButton, IonTabs, IonTextarea,
   IonTitle, IonToolbar, IonRouterOutlet, IonApp,
 ] as const;

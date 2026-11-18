@@ -13,7 +13,7 @@ export async function setup(opts: { now?: Date; admins?: string[] } = {}) {
     async query(text, params = []) { return (await pg.query(text, params)).rows as any[]; },
     async batch(qs) { await pg.transaction(async (tx) => { for (const q of qs) await tx.query(q.text, q.params ?? []); }); },
   };
-  await seedParties(db, readFileSync('db/seed/parties.csv', 'utf8'));
+  await seedParties(db, readFileSync('api/test/parties.fixture.csv', 'utf8'));
   const state = { now: opts.now ?? new Date('2026-11-20T10:00:00Z') };
   const mails: { to: string; text: string }[] = [];
   const app = createApp({

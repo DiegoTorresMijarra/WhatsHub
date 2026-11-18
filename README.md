@@ -100,7 +100,7 @@ Sin `BREVO_API_KEY` el email se imprime en consola. Para enviarlo de verdad:
 ---
 
 ## Antes del 29N: datos a completar
-1. **Lista de partidos**: edita `db/seed/parties.csv` con los partidos con ≥0,2 % en el último CIS preelectoral (columnas `id,short_name,name,candidate,cis_pct,sort,is_other`; debe haber una fila `Otros` con `is_other=true`). Luego `npm run seed`. **Se rechaza si ya hay porras guardadas** (la lista queda congelada).
+1. **Lista de partidos**: ya cargada desde el CIS 3584 (16 partidos ≥0,2 % + Otros). Los `candidate` vacíos están por confirmar. Para cambiarla, edita `db/seed/parties.csv` (columnas `id,short_name,name,candidate,cis_pct,sort,is_other`; debe haber una fila `Otros` con `is_other=true`). Luego `npm run seed`. **Se rechaza si ya hay porras guardadas** (la lista queda congelada).
 2. **Hora de cierre**: por defecto `2026-11-29T19:00:00Z` (20:00 CET). Se guarda en la tabla `settings` (`closes_at`).
 
 ## Resultados oficiales (admin)
@@ -140,7 +140,7 @@ Todos los pesos están en **un único archivo**: [`shared/scoring.config.ts`](sh
 | `docker compose up` | Postgres 16 + app en Docker (ver Opción A2) |
 | `npm run migrate` / `npm run seed` | Esquema y partidos en la base de `DATABASE_URL_UNPOOLED` o `DATABASE_URL` |
 | `npm --prefix app start` | Servidor de desarrollo de Angular en :4200 (hace proxy de `/api` a :3000, p. ej. con `vercel dev`) |
-| `node e2e/flow.cjs <carpeta>` | E2E con Playwright (2 usuarios + admin, hasta el ranking) con el servidor local en marcha; guarda capturas |
+| `PARTIES_CSV=api/test/parties.fixture.csv npm run dev:local` + `node e2e/flow.cjs <carpeta>` | E2E con Playwright (2 usuarios + admin, hasta el ranking). Usa el fixture de 4 partidos; guarda capturas |
 
 **Estructura**
 ```

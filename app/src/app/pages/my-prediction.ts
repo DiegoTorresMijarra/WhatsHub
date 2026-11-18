@@ -25,7 +25,7 @@ import { PlanEditor } from './plan-editor';
           </div>
         </div>
 
-        <div class="mx-auto flex max-w-xl flex-col gap-4 p-4 pb-28">
+        <div class="mx-auto flex max-w-xl flex-col gap-4 p-4">
           @if (config()?.closed) {
             <div class="rounded-lg bg-slate-100 p-3 text-sm"><ion-icon name="lock-closed-outline" /> La porra está cerrada. Ya no se puede editar.</div>
           } @else {
@@ -41,7 +41,7 @@ import { PlanEditor } from './plan-editor';
                 <ion-item>
                   <ion-label>
                     <h3>{{ p.shortName }}</h3>
-                    <p>{{ p.isOther ? 'Resto de partidos' : (p.candidate ?? p.name) }}@if (p.cisPct) { · CIS {{ p.cisPct }}% }</p>
+                    <p>{{ subtitle(p) }}</p>
                   </ion-label>
                   <div slot="end" class="flex items-center gap-1">
                     <ion-button fill="clear" size="small" [disabled]="locked()" (click)="step(p.id, -1)"><ion-icon slot="icon-only" name="remove-circle-outline" /></ion-button>
@@ -69,21 +69,31 @@ import { PlanEditor } from './plan-editor';
           @if (msg()) { <p class="text-center text-sm" [class.text-green-700]="saved()" [class.text-red-700]="!saved()">{{ msg() }}</p> }
         </div>
 
-        @if (!locked()) {
-          <div class="fixed inset-x-0 bottom-[var(--ion-safe-area-bottom,0)] z-10 border-t border-slate-200 bg-white p-3" style="bottom: calc(56px + env(safe-area-inset-bottom))">
-            <ion-button class="mx-auto max-w-xl" expand="block" [disabled]="errors().length > 0 || saving()" (click)="save()">
+      }
+    </ion-content>
+    @if (!loading() && !loadError() && !locked()) {
+      <ion-footer>
+        <ion-toolbar>
+          <div class="mx-auto max-w-xl px-3 py-2">
+            <ion-button expand="block" [disabled]="errors().length > 0 || saving()" (click)="save()">
               @if (saving()) { <ion-spinner name="dots" /> } @else { Guardar porra }
             </ion-button>
           </div>
-        }
-      }
-    </ion-content>
+        </ion-toolbar>
+      </ion-footer>
+    }
   `,
 })
 export class MyPredictionPage implements OnInit {
   time = madridTime;
   private api = inject(Api);
   TOTAL = TOTAL_SEATS;
+
+  subtitle(p: Party): string {
+    const who = p.isOther ? 'Resto de partidos' : (p.candidate ?? (p.name !== p.shortName ? p.name : ''));
+    const cis = p.cisPct ? `CIS ${p.cisPct}%` : '';
+    return [who, cis].filter(Boolean).join(' · ');
+  }
 
   parties = signal<Party[]>([]);
   config = signal<Config | null>(null);
