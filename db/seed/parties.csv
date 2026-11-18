@@ -1,0 +1,6 @@
+id,short_name,name,candidate,cis_pct,sort,is_other
+# PLACEHOLDER: completar con la tabla del CIS 3584 (partidos >=0,2%) y congelar.
+psoe,PSOE,Partido Socialista Obrero Español,Pedro Sánchez,33.3,1,false
+pp,PP,Partido Popular,Alberto Núñez Feijóo,25.5,2,false
+vox,Vox,Vox,Santiago Abascal,18.4,3,false
+otros,Otros,Otros,,0,99,true
