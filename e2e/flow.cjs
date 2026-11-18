@@ -1,5 +1,5 @@
-// E2E del flujo completo (2 usuarios + admin) contra scripts/dev-server.ts. Requiere playwright.
-// Uso: npx tsx scripts/dev-server.ts  &&  node e2e/flow.cjs <carpeta-capturas>
+// E2E del flujo completo (2 usuarios + admin) contra scripts/dev-server.mts. Requiere playwright.
+// Uso: npx tsx scripts/dev-server.mts  &&  node e2e/flow.cjs <carpeta-capturas>
 const { chromium } = require('playwright');
 const BASE = 'http://localhost:4300';
 const out = process.argv[2] || '.';

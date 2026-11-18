@@ -1,5 +1,5 @@
 // Aplica db/schema.sql. Usa la conexión DIRECTA (sin pooler), como recomienda Neon para migraciones.
-//   npx tsx scripts/migrate.ts            (lee DATABASE_URL_UNPOOLED, o DATABASE_URL)
+//   npx tsx scripts/migrate.mts            (lee DATABASE_URL_UNPOOLED, o DATABASE_URL)
 import { readFileSync } from 'node:fs';
 import { createDb, splitSql } from '../api/_lib/db';
 

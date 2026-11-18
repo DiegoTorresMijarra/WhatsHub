@@ -1,4 +1,4 @@
-// Uso: DATABASE_URL=... npx tsx scripts/seed.ts [db/seed/parties.csv]
+// Uso: DATABASE_URL=... npx tsx scripts/seed.mts [db/seed/parties.csv]
 import { readFileSync } from 'node:fs';
 import { createDb } from '../api/_lib/db';
 import { seedParties } from '../api/_lib/seed';

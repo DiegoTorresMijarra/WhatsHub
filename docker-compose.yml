@@ -50,7 +50,7 @@ services:
              npm run build &&
              npm run migrate &&
              (npm run seed || echo 'seed omitido (ya hay porras: la lista de partidos está congelada)') &&
-             npx tsx scripts/dev-server.ts"
+             npx tsx scripts/dev-server.mts"
 
 volumes:
   pgdata:

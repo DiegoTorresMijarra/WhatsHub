@@ -2,15 +2,14 @@
   "name": "whatshub",
   "private": true,
   "version": "0.1.0",
-  "type": "module",
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "build": "npm --prefix app run build",
-    "migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.ts",
-    "seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
-    "dev:local": "npm run build && tsx scripts/dev-server.ts",
-    "dev:neon": "npm run build && USE_NEON=1 tsx --env-file=.env.local scripts/dev-server.ts"
+    "migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.mts",
+    "seed": "tsx --env-file-if-exists=.env.local scripts/seed.mts",
+    "dev:local": "npm run build && tsx scripts/dev-server.mts",
+    "dev:neon": "npm run build && USE_NEON=1 tsx --env-file=.env.local scripts/dev-server.mts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.16",

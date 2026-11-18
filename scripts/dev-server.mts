@@ -1,6 +1,6 @@
 /**
  * Servidor local SIN Neon/Brevo: API real sobre PGlite en memoria + app compilada.
- *   npm --prefix app run build && npx tsx scripts/dev-server.ts
+ *   npm --prefix app run build && npx tsx scripts/dev-server.mts
  * Solo desarrollo/E2E: expone /__dev/mail y /__dev/now.
  */
 import { PGlite } from '@electric-sql/pglite';

@@ -14,9 +14,15 @@ export class Auth {
 
   async load(): Promise<User | null> {
     if (!this.loaded) {
-      try { this.user.set((await this.api.get<{ user: User }>('/me')).user); }
-      catch (e) { if (!(e instanceof ApiError) || e.status !== 401) throw e; this.user.set(null); }
-      this.loaded = true;
+      try {
+        this.user.set((await this.api.get<{ user: User }>('/me')).user);
+        this.loaded = true;
+      } catch (e) {
+        // 401 = sin sesión. Cualquier otro fallo (API caída, red) no debe dejar la app en blanco:
+        // se trata como "sin sesión" y se reintenta en la siguiente navegación.
+        this.user.set(null);
+        this.loaded = e instanceof ApiError && e.status === 401;
+      }
     }
     return this.user();
   }
