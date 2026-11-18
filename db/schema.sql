@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS login_tokens (
   code_hash text NOT NULL,              -- hash del código de 6 dígitos
   email text NOT NULL,
   attempts int NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL,
   used_at timestamptz
 );

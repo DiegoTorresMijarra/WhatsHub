@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest';
+import { CLOSES, goodPrediction, setup } from './helpers';
+
+describe('auth', () => {
+  it('enlace mágico crea sesión; el token es de un solo uso', async () => {
+    const { call, mails } = await setup();
+    await call('POST', '/auth/request', { body: { email: 'A@x.es' } });
+    const token = mails[0].text.match(/token=([\w-]+)/)![1];
+    const ok = await call('POST', '/auth/verify', { body: { token } });
+    expect(ok.status).toBe(200);
+    expect(ok.body.user.email).toBe('a@x.es');
+    expect(ok.headers.get('set-cookie')).toMatch(/HttpOnly/);
+    expect((await call('POST', '/auth/verify', { body: { token } })).status).toBe(401);
+  });
+  it('código de 6 dígitos y bloqueo tras 5 fallos', async () => {
+    const { call, mails } = await setup();
+    await call('POST', '/auth/request', { body: { email: 'a@x.es' } });
+    const code = mails[0].text.match(/código: (\d{6})/)![1];
+    const wrong = code === '000000' ? '111111' : '000000';
+    for (let i = 0; i < 5; i++) expect((await call('POST', '/auth/verify', { body: { email: 'a@x.es', code: wrong } })).status).toBe(401);
+    expect((await call('POST', '/auth/verify', { body: { email: 'a@x.es', code } })).status).toBe(401);
+  });
+  it('token caducado', async () => {
+    const { call, mails, state } = await setup();
+    await call('POST', '/auth/request', { body: { email: 'a@x.es' } });
+    state.now = new Date(state.now.getTime() + 16 * 60_000);
+    const token = mails[0].text.match(/token=([\w-]+)/)![1];
+    expect((await call('POST', '/auth/verify', { body: { token } })).status).toBe(401);
+  });
+  it('rate limit: 5 solicitudes por hora', async () => {
+    const { call } = await setup();
+    for (let i = 0; i < 5; i++) expect((await call('POST', '/auth/request', { body: { email: 'a@x.es' } })).status).toBe(200);
+    expect((await call('POST', '/auth/request', { body: { email: 'a@x.es' } })).status).toBe(429);
+  });
+  it('rutas protegidas sin sesión → 401 y logout invalida', async () => {
+    const { call, login } = await setup();
+    expect((await call('GET', '/me')).status).toBe(401);
+    const c = await login('a@x.es');
+    expect((await call('GET', '/me', { cookie: c })).status).toBe(200);
+    await call('POST', '/auth/logout', { cookie: c });
+    expect((await call('GET', '/me', { cookie: c })).status).toBe(401);
+  });
+});
+
+describe('porra', () => {
+  it('guarda, relee y edita (reemplaza)', async () => {
+    const { call, login } = await setup();
+    const c = await login('a@x.es');
+    expect((await call('GET', '/prediction', { cookie: c })).body.prediction).toBeNull();
+    expect((await call('PUT', '/prediction', { cookie: c, body: goodPrediction })).status).toBe(200);
+    const edited = { ...goodPrediction, seats: { psoe: 130, pp: 120, vox: 60, otros: 40 }, planB: { kind: 'government', candidate: 'pp', supporters: ['vox'] } };
+    const r = await call('PUT', '/prediction', { cookie: c, body: edited });
+    expect(r.body.prediction.seats.pp).toBe(120);
+    expect(r.body.prediction.planA.supporters.sort()).toEqual(['psoe', 'vox']);
+    expect(r.body.prediction.planB).toEqual({ kind: 'government', candidate: 'pp', supporters: expect.arrayContaining(['pp', 'vox']) });
+  });
+  it('rechaza suma != 350 y planes idénticos', async () => {
+    const { call, login } = await setup();
+    const c = await login('a@x.es');
+    const bad = await call('PUT', '/prediction', { cookie: c, body: { ...goodPrediction, seats: { psoe: 1, pp: 1, vox: 1, otros: 1 } } });
+    expect(bad.status).toBe(422);
+    const same = await call('PUT', '/prediction', { cookie: c, body: { ...goodPrediction, planB: goodPrediction.planA } });
+    expect(same.body.errors[0]).toMatch(/idénticos/);
+  });
+  it('403 tras el cierre', async () => {
+    const { call, login, state } = await setup();
+    const c = await login('a@x.es');
+    state.now = CLOSES;
+    expect((await call('PUT', '/prediction', { cookie: c, body: goodPrediction })).status).toBe(403);
+  });
+});
+
+describe('ligas y visibilidad', () => {
+  it('crear, unirse por código, y no ver porras ajenas antes del cierre', async () => {
+    const { call, login } = await setup();
+    const a = await login('a@x.es');
+    const b = await login('b@x.es');
+    const created = await call('POST', '/leagues', { cookie: a, body: { name: 'Amigos' } });
+    const { id, inviteCode } = created.body.league;
+    await call('PUT', '/prediction', { cookie: a, body: goodPrediction });
+    expect((await call('POST', '/leagues/join', { cookie: b, body: { code: inviteCode.toLowerCase() } })).status).toBe(200);
+    const view = await call('GET', `/leagues/${id}`, { cookie: b });
+    expect(view.body.closed).toBe(false);
+    expect(view.body.members.find((m: any) => m.displayName === 'a').hasPrediction).toBe(true);
+    expect(JSON.stringify(view.body)).not.toMatch(/seats|total|planA/);
+    const uid = view.body.members[0].userId;
+    expect((await call('GET', `/leagues/${id}/predictions/${uid}`, { cookie: b })).status).toBe(403);
+  });
+  it('no miembros no ven la liga', async () => {
+    const { call, login } = await setup();
+    const a = await login('a@x.es');
+    const c = await login('c@x.es');
+    const { id } = (await call('POST', '/leagues', { cookie: a, body: { name: 'Privada' } })).body.league;
+    expect((await call('GET', `/leagues/${id}`, { cookie: c })).status).toBe(404);
+  });
+  it('misma porra puntúa en todas las ligas', async () => {
+    const { call, login, state } = await setup({ admins: ['admin@x.es'] });
+    const a = await login('a@x.es');
+    const adm = await login('admin@x.es');
+    const l1 = (await call('POST', '/leagues', { cookie: a, body: { name: 'L1' } })).body.league;
+    const l2 = (await call('POST', '/leagues', { cookie: a, body: { name: 'L2' } })).body.league;
+    await call('PUT', '/prediction', { cookie: a, body: goodPrediction });
+    await call('PUT', '/admin/results/seats', { cookie: adm, raw: 'party,seats\npsoe,140\npp,110\nvox,60\notros,40\n' });
+    state.now = CLOSES;
+    const s1 = (await call('GET', `/leagues/${l1.id}`, { cookie: a })).body.members[0];
+    const s2 = (await call('GET', `/leagues/${l2.id}`, { cookie: a })).body.members[0];
+    expect(s1.seats).toBe(1000 + 4 * 50);
+    expect(s2.total).toBe(s1.total);
+  });
+  it('tras el cierre: ranking y porras visibles solo entre miembros de liga', async () => {
+    const { call, login, state } = await setup();
+    const a = await login('a@x.es');
+    const b = await login('b@x.es');
+    const out = await login('out@x.es');
+    const { id, inviteCode } = (await call('POST', '/leagues', { cookie: a, body: { name: 'Liga' } })).body.league;
+    await call('POST', '/leagues/join', { cookie: b, body: { code: inviteCode } });
+    await call('PUT', '/prediction', { cookie: a, body: goodPrediction });
+    await call('PUT', '/prediction', { cookie: out, body: goodPrediction });
+    state.now = CLOSES;
+    const view = (await call('GET', `/leagues/${id}`, { cookie: b })).body;
+    expect(view.members[0].displayName).toBe('a');
+    expect(view.members[1].hasPrediction).toBe(false);
+    const aId = view.members[0].userId;
+    const pr = await call('GET', `/leagues/${id}/predictions/${aId}`, { cookie: b });
+    expect(pr.status).toBe(200);
+    expect(pr.body.prediction.seats.psoe).toBe(140);
+    const outId = (await call('GET', '/me', { cookie: out })).body.user.id;
+    expect((await call('GET', `/leagues/${id}/predictions/${outId}`, { cookie: b })).status).toBe(404);
+  });
+  it('salir de la última plaza borra la liga', async () => {
+    const { call, login, db } = await setup();
+    const a = await login('a@x.es');
+    const { id } = (await call('POST', '/leagues', { cookie: a, body: { name: 'Liga' } })).body.league;
+    await call('DELETE', `/leagues/${id}/members/me`, { cookie: a });
+    expect((await db.query('SELECT 1 FROM leagues'))).toHaveLength(0);
+  });
+});
+
+describe('admin y resultados', () => {
+  it('solo admin; dryRun no guarda; valida suma y partidos', async () => {
+    const { call, login, db } = await setup();
+    const u = await login('a@x.es');
+    const adm = await login('admin@x.es');
+    expect((await call('PUT', '/admin/results/seats', { cookie: u, raw: 'party,seats\npsoe,350' })).status).toBe(403);
+    const dry = await call('PUT', '/admin/results/seats?dryRun=1', { cookie: adm, raw: 'party;seats\nPSOE;140\nPP;110\nVox;60\nOtros;40' });
+    expect(dry.status).toBe(200);
+    expect(await db.query('SELECT 1 FROM results_seats')).toHaveLength(0);
+    const sum = await call('PUT', '/admin/results/seats', { cookie: adm, raw: 'party,seats\npsoe,100' });
+    expect(sum.body.errors[0]).toMatch(/350/);
+    const unk = await call('PUT', '/admin/results/seats', { cookie: adm, raw: 'party,seats\nfoo,350' });
+    expect(unk.body.errors[0]).toMatch(/desconocido/);
+  });
+  it('pacto por CSV y puntuación A=100% / B=50%', async () => {
+    const { call, login, state } = await setup();
+    const a = await login('a@x.es');
+    const b = await login('b@x.es');
+    const adm = await login('admin@x.es');
+    const { id, inviteCode } = (await call('POST', '/leagues', { cookie: a, body: { name: 'Liga' } })).body.league;
+    await call('POST', '/leagues/join', { cookie: b, body: { code: inviteCode } });
+    await call('PUT', '/prediction', { cookie: a, body: goodPrediction }); // A: psoe+vox
+    await call('PUT', '/prediction', { cookie: b, body: { ...goodPrediction, planA: { kind: 'repeat' }, planB: goodPrediction.planA } });
+    const r = await call('PUT', '/admin/results/pact', { cookie: adm, raw: 'kind,candidate,supporters\ngovernment,PSOE,Vox' });
+    expect(r.status).toBe(200);
+    state.now = CLOSES;
+    const m = (await call('GET', `/leagues/${id}`, { cookie: a })).body.members;
+    const byName = Object.fromEntries(m.map((x: any) => [x.displayName, x]));
+    expect(byName.a.pact).toBe(1000);
+    expect(byName.b.pact).toBe(500);
+    expect(m[0].displayName).toBe('a');
+  });
+  it('CSRF: Origin ajeno rechazado', async () => {
+    const { call } = await setup();
+    // el helper no manda Origin; probamos directamente
+    const res = await (await import('../_lib/app')).createApp({
+      db: (await setup()).db, now: () => new Date(), mailer: async () => {}, adminEmails: [], appUrl: 'http://localhost:4200', secureCookie: false,
+    })(new Request('http://localhost/api/auth/logout', { method: 'POST', headers: { origin: 'https://evil.com' } }));
+    expect(res.status).toBe(403);
+    expect((await call('GET', '/config')).status).toBe(200);
+  });
+});

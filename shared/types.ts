@@ -6,6 +6,7 @@ export interface Party {
   name: string;
   candidate: string | null;
   cisPct: number;
+  color?: string | null;
   isOther: boolean;
 }
 
