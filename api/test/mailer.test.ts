@@ -19,6 +19,19 @@ describe('brevoMailer', () => {
     const body = JSON.parse((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
     expect(body).toMatchObject({ textContent: 't', htmlContent: '<p>h</p>' });
   });
+  it('añade «responder a» con el correo de contacto', async () => {
+    const fetchImpl = vi.fn(async () => new Response('{}', { status: 201 }));
+    await brevoMailer({ apiKey: 'k', fromEmail: 'l@w.es', fromName: 'WhatsHub', replyTo: 'hola@w.es', fetchImpl: fetchImpl as any })('a@x.es', 'S', 't');
+    const body = JSON.parse((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+    expect(body.replyTo).toEqual({ email: 'hola@w.es', name: 'WhatsHub' });
+  });
+  it('el correo de acceso muestra el contacto solo si existe', () => {
+    const base = { link: 'https://w/a', code: '123456', ttlMin: 15, appUrl: 'https://w' };
+    expect(magicLinkEmail(base).text).not.toMatch(/Escríbenos/);
+    const m = magicLinkEmail({ ...base, contactEmail: 'hola@w.es' });
+    expect(m.text).toMatch(/Escríbenos a hola@w\.es/);
+    expect(m.html).toMatch(/mailto:hola@w\.es/);
+  });
   it('sin clave imprime en consola y no llama a la red', async () => {
     const fetchImpl = vi.fn();
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});

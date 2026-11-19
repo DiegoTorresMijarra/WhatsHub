@@ -28,6 +28,7 @@ async function login(page, email, name, path = '/') {
   const hp = await page.locator('input[name=website]').boundingBox();
   if (hp && hp.x + hp.width > 0) throw new Error('El honeypot no debe verse');
   if (await page.locator('script[src*="recaptcha"]').count()) throw new Error('Sin clave no debe cargarse reCAPTCHA');
+  await page.waitForSelector('page-login [data-contact]');
   await page.fill('input[name=email]', email); await sleep(200);
   await page.click('ion-button[type=submit]');
   await page.waitForSelector('input[name=code]');
@@ -147,6 +148,7 @@ async function fillPorra(page, seats, cand, supporters, planB) {
   step('A: votante orgulloso (perfil)');
   await A.click('ion-tab-button[tab=ajustes]'); await A.waitForSelector('button[data-party=psoe]'); await sleep(300);
   await A.click('button[data-party=psoe]'); await A.waitForSelector('text=Vota PSOE'); await sleep(600);
+  await A.waitForSelector('page-settings [data-contact]');
   await A.screenshot({ path: `${out}/e5b-perfil-votante.png` });
   await A.click('ion-tab-button[tab=inicio]'); await sleep(300);
 

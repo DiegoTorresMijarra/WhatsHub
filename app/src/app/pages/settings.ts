@@ -5,7 +5,7 @@ import { ToastController } from '@ionic/angular';
 import { Api, ApiError } from '../core/api';
 import { Auth, User } from '../core/auth';
 import { IONIC } from '../core/ionic';
-import { Party } from '../core/models';
+import { Config, Party } from '../core/models';
 import { partyColor } from '../core/parties';
 import { PartyStore } from '../core/party-store';
 import { Avatar } from '../ui/avatar';
@@ -81,6 +81,16 @@ import { shortTime } from '../core/format';
               <ion-icon name="chevron-forward" class="wh-muted" />
             </div>
           }
+          @if (contact()) {
+            <a class="wh-row wh-row-link py-4 text-inherit no-underline" [href]="'mailto:' + contact() + '?subject=WhatsHub'" data-contact>
+              <ion-icon name="mail-outline" class="text-xl wh-ink2" />
+              <div class="min-w-0 flex-1">
+                <div class="text-[15px] font-semibold">Contacto</div>
+                <div class="wh-muted truncate text-[13px]">Dudas, ideas o problemas · {{ contact() }}</div>
+              </div>
+              <ion-icon name="chevron-forward" class="wh-muted" />
+            </a>
+          }
           <div class="wh-row wh-row-link py-4" (click)="auth.logout()">
             <ion-icon name="log-out-outline" class="text-xl wh-ink2" />
             <div class="flex-1 text-[15px] font-semibold">Cerrar sesión</div>
@@ -114,7 +124,11 @@ export class SettingsPage {
   eligible = computed(() => this.parties.list().filter((p: Party) => !p.isOther));
   myParty = computed(() => this.parties.byId(this.auth.user()?.votedPartyId));
 
-  ionViewWillEnter() { void this.parties.load().catch(() => this.error.set('No se pudieron cargar los partidos')); }
+  contact = signal<string | null>(null);
+  ionViewWillEnter() {
+    void this.parties.load().catch(() => this.error.set('No se pudieron cargar los partidos'));
+    void this.api.get<Config>('/config').then((c) => this.contact.set(c.contactEmail ?? null), () => {});
+  }
 
   async vote(id: string | null) {
     if (id === this.auth.user()?.votedPartyId) return;

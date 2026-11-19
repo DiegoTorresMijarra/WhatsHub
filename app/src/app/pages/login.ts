@@ -58,6 +58,10 @@ import { Brand } from '../ui/brand';
           }
           @if (error()) { <div class="wh-notice wh-notice-bad mt-4"><ion-icon name="alert-circle-outline" />{{ error() }}</div> }
         </div>
+        @if (contact()) {
+          <p class="wh-muted m-0 text-center text-xs" data-contact>¿Problemas para entrar? Escríbenos a
+            <a class="font-semibold text-[color:var(--wh-ink-2)]" [href]="'mailto:' + contact() + '?subject=Acceso%20a%20WhatsHub'">{{ contact() }}</a></p>
+        }
       </div>
     </ion-content>
   `,
@@ -66,6 +70,7 @@ export class LoginPage {
   private auth = inject(Auth);
   private captcha = inject(Captcha);
   captchaOn = signal(false);
+  contact = signal<string | null>(null);
   website = '';
   step = signal<'email' | 'code'>('email');
   busy = signal(false);
@@ -73,7 +78,10 @@ export class LoginPage {
   email = '';
   code = '';
 
-  ionViewWillEnter() { void this.captcha.prepare().then((on) => this.captchaOn.set(on), () => this.captchaOn.set(true)); }
+  ionViewWillEnter() {
+    void this.captcha.contactEmail().then((c) => this.contact.set(c));
+    void this.captcha.prepare().then((on) => this.captchaOn.set(on), () => this.captchaOn.set(true));
+  }
 
   async send() {
     await this.run(async () => {

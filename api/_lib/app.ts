@@ -39,6 +39,7 @@ route('GET', '/config', async (_r, _m, d) => {
     closesAt: closesAt.toISOString(), closed: d.now() >= closesAt, now: d.now().toISOString(),
     // Solo si el captcha está activo de verdad (hay clave secreta en el servidor).
     captchaSiteKey: d.captcha?.secret && d.captcha.siteKey ? d.captcha.siteKey : null,
+    contactEmail: d.contactEmail || null,
   });
 });
 
@@ -68,7 +69,7 @@ route('POST', '/auth/request', async (req, _m, d) => {
   );
   const link = `${d.appUrl}/auth/verify?token=${token}`;
   const known = await d.db.query('SELECT display_name FROM users WHERE email = $1 AND name_confirmed', [email]);
-  const mail = magicLinkEmail({ link, code, name: known[0]?.display_name, ttlMin: TOKEN_TTL_MS / 60_000, appUrl: d.appUrl });
+  const mail = magicLinkEmail({ link, code, name: known[0]?.display_name, ttlMin: TOKEN_TTL_MS / 60_000, appUrl: d.appUrl, contactEmail: d.contactEmail });
   await d.mailer(email, mail.subject, mail.text, mail.html);
   return json({ ok: true });
 });

@@ -25,6 +25,7 @@ describe('reCAPTCHA (opcional)', () => {
   it('sin claves: no se exige y /config no anuncia clave', async () => {
     const { call, mails } = await setup();
     expect((await call('GET', '/config')).body.captchaSiteKey).toBeNull();
+    expect((await call('GET', '/config')).body.contactEmail).toBeNull();
     expect((await call('POST', '/auth/request', { body: { email: 'a@x.es' } })).status).toBe(200);
     expect(mails).toHaveLength(1);
   });

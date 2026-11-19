@@ -14,11 +14,22 @@ declare global {
 export class Captcha {
   private api = inject(Api);
   private key?: Promise<string | null>;
+  private cfg?: Promise<Config | null>;
   private script?: Promise<void>;
 
   siteKey(): Promise<string | null> {
-    this.key ??= this.api.get<Config>('/config').then((c) => c.captchaSiteKey ?? null).catch(() => { this.key = undefined; return null; });
+    this.key ??= this.config().then((c) => c?.captchaSiteKey ?? null);
     return this.key;
+  }
+
+  /** /config se pide una vez y se comparte (captcha y correo de contacto del login). */
+  private config(): Promise<Config | null> {
+    this.cfg ??= this.api.get<Config>('/config').catch(() => { this.cfg = undefined; this.key = undefined; return null; });
+    return this.cfg;
+  }
+
+  contactEmail(): Promise<string | null> {
+    return this.config().then((c) => c?.contactEmail ?? null);
   }
 
   /** Precarga el script (al abrir el login) para que el envío sea instantáneo. */

@@ -22,8 +22,10 @@ function build() {
     mailer: brevoMailer({
       apiKey: process.env.BREVO_API_KEY,
       fromEmail: process.env.MAIL_FROM_EMAIL ?? '',
-      fromName: process.env.MAIL_FROM_NAME ?? 'WhatsHub',
+      fromName: process.env.MAIL_FROM_NAME || 'WhatsHub',
+      replyTo: process.env.CONTACT_EMAIL || null,
     }),
+    contactEmail: process.env.CONTACT_EMAIL || null,
     adminEmails: (process.env.ADMIN_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
     appUrl,
     secureCookie: appUrl.startsWith('https://'),

@@ -15,6 +15,8 @@ export interface Deps {
   version?: { commit: string; deploymentId?: string | null; env?: string | null };
   /** reCAPTCHA v3 opcional (sin claves no se exige). */
   captcha?: CaptchaConfig;
+  /** Correo de contacto público (se muestra en la app y en el pie de los correos). */
+  contactEmail?: string | null;
 }
 
 export interface BrevoOptions {
@@ -22,11 +24,13 @@ export interface BrevoOptions {
   /** Remitente: debe ser un remitente/dominio validado en Brevo. */
   fromEmail: string;
   fromName: string;
+  /** «Responder a»: si alguien contesta al correo de acceso, llega aquí. */
+  replyTo?: string | null;
   fetchImpl?: typeof fetch;
 }
 
 /** Envío transaccional con Brevo (https://developers.brevo.com/reference/sendtransacemail). */
-export function brevoMailer({ apiKey, fromEmail, fromName, fetchImpl = fetch }: BrevoOptions) {
+export function brevoMailer({ apiKey, fromEmail, fromName, replyTo, fetchImpl = fetch }: BrevoOptions) {
   return async (to: string, subject: string, text: string, html?: string) => {
     if (!apiKey) {
       // Sin clave (desarrollo): el email se imprime en consola en lugar de enviarse.
@@ -38,6 +42,7 @@ export function brevoMailer({ apiKey, fromEmail, fromName, fetchImpl = fetch }: 
       headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({
         sender: { name: fromName, email: fromEmail }, to: [{ email: to }], subject, textContent: text,
+        ...(replyTo ? { replyTo: { email: replyTo, name: fromName } } : {}),
         ...(html ? { htmlContent: html } : {}),
       }),
     });

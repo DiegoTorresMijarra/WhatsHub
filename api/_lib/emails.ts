@@ -49,7 +49,7 @@ function layout({ preheader, body, footer }: { preheader: string; body: string; 
 </html>`;
 }
 
-export function magicLinkEmail(o: { link: string; code: string; name?: string | null; ttlMin: number; appUrl: string }): Email {
+export function magicLinkEmail(o: { link: string; code: string; name?: string | null; ttlMin: number; appUrl: string; contactEmail?: string | null }): Email {
   const hello = o.name ? `Hola, ${o.name}` : 'Hola';
   const spaced = `${o.code.slice(0, 3)} ${o.code.slice(3)}`;
   const host = o.appUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
@@ -64,6 +64,7 @@ export function magicLinkEmail(o: { link: string; code: string; name?: string | 
     '',
     'Si no has pedido este acceso, ignora este correo: nadie podrá entrar sin él.',
     '',
+    ...(o.contactEmail ? [`¿Dudas? Escríbenos a ${o.contactEmail}`, ''] : []),
     `— WhatsHub · La porra del 29N · ${host}`,
   ].join('\n');
 
@@ -100,6 +101,7 @@ export function magicLinkEmail(o: { link: string; code: string; name?: string | 
     ¿El botón no funciona? Copia este enlace en el navegador:<br>
     <a href="${esc(o.link)}" style="color:${C.ink2};word-break:break-all;">${esc(o.link)}</a>
     <br><br>
+    ${o.contactEmail ? `¿Dudas? Escríbenos a <a href="mailto:${esc(o.contactEmail)}" style="color:${C.ink2};">${esc(o.contactEmail)}</a><br>` : ''}
     WhatsHub · La porra del 29N`;
 
   return {

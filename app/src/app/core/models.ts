@@ -1,6 +1,6 @@
 export type { Party, Plan, Prediction, Score } from '@shared/types';
 
-export interface Config { closesAt: string; closed: boolean; now: string; captchaSiteKey?: string | null }
+export interface Config { closesAt: string; closed: boolean; now: string; captchaSiteKey?: string | null; contactEmail?: string | null }
 export interface LeagueSummary { id: string; name: string; inviteCode: string; memberCount: number; isOwner: boolean; publicPredictions: boolean }
 export interface Member {
   userId: string; displayName: string; hasPrediction: boolean; votedPartyId: string | null;
