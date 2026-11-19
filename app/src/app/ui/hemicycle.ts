@@ -21,6 +21,8 @@ const DOTS: Dot[] = (() => {
   });
   return out.sort((p, q) => q.a - p.a || Math.hypot(p.x - CX, p.y - CY) - Math.hypot(q.x - CX, q.y - CY));
 })();
+const FREE = '__free';
+const FREE_COLOR = '#e2ded5';
 const DOT_R = ((SCALE * (1 - R0)) / (ROWS - 1)) * 0.36;
 
 /** Hemiciclo de 350 escaños coloreado por partido (izquierda → derecha). */
@@ -37,9 +39,6 @@ const DOT_R = ((SCALE * (1 - R0)) / (ROWS - 1)) * 0.36;
             <title>{{ g.name }} · {{ g.seats }} escaños</title>
             @for (d of g.dots; track $index) { <circle [attr.cx]="d.x" [attr.cy]="d.y" [attr.r]="R" /> }
           </g>
-        }
-        @if (empty()) {
-          @for (d of all; track $index) { <circle [attr.cx]="d.x" [attr.cy]="d.y" [attr.r]="R" fill="#e7e4dd" /> }
         }
         <text [attr.x]="CX" [attr.y]="CY - 12" text-anchor="middle" class="wh-display" style="font-size: 20px; fill: var(--wh-ink)">{{ drag() ? drag()!.lSeats + ' · ' + drag()!.rSeats : centerValue() }}</text>
         <text [attr.x]="CX" [attr.y]="CY - 1" text-anchor="middle" style="font-size: 6px; letter-spacing: .14em; fill: var(--wh-muted); font-weight: 600">{{ (drag() ? drag()!.lName + ' / ' + drag()!.rName : centerLabel()).toUpperCase() }}</text>
@@ -63,21 +62,36 @@ export class Hemicycle {
   /** Permite arrastrar la frontera entre dos partidos vecinos para pasarse escaños. */
   editable = input(false);
   seatsChange = output<Record<string, number>>();
+  /** Tras qué partido se colocan los escaños libres (grises). Por defecto, al final. */
+  poolAfter = input<string | null>(null);
 
   readonly W = W; readonly H = H; readonly CX = CX; readonly CY = CY; readonly R = DOT_R; readonly all = DOTS;
   hoverId: string | null = null;
 
   empty = computed(() => Object.values(this.seats()).every((n) => !n));
+  /**
+   * Grupos en orden izquierda → derecha. Los escaños sin asignar son un grupo gris más («libres»), colocado
+   * justo después de `poolAfter` (el último partido tocado) para que se pueda arrastrar su borde sobre ellos.
+   */
   groups = computed(() => {
+    const ordered = bySpectrum(this.parties());
+    const assigned = ordered.reduce((s, p) => s + Math.max(0, this.seats()[p.id] ?? 0), 0);
+    const free = Math.max(0, TOTAL_SEATS - assigned);
+    type G = { id: string; name: string; color: string; seats: number };
+    const list: G[] = ordered.map((p) => ({ id: p.id, name: p.shortName, color: partyColor(p), seats: this.seats()[p.id] ?? 0 }));
+    if (free > 0) {
+      const after = list.findIndex((g) => g.id === this.poolAfter());
+      list.splice(after < 0 ? list.length : after + 1, 0, { id: FREE, name: 'Sin asignar', color: FREE_COLOR, seats: free });
+    }
     let i = 0;
-    return bySpectrum(this.parties()).map((p) => {
-      const n = Math.max(0, Math.min(this.seats()[p.id] ?? 0, DOTS.length - i));
+    return list.map((g) => {
+      const n = Math.max(0, Math.min(g.seats, DOTS.length - i));
       const dots = DOTS.slice(i, i + n);
       i += n;
-      return { id: p.id, name: p.shortName, color: partyColor(p), seats: this.seats()[p.id] ?? 0, dots };
+      return { ...g, dots };
     });
   });
-  legendItems = computed(() => this.groups().filter((g) => g.seats > 0).sort((a, b) => b.seats - a.seats));
+  legendItems = computed(() => this.groups().filter((g) => g.seats > 0 && g.id !== FREE).sort((a, b) => b.seats - a.seats));
   /** Arrastre activo: frontera entre los grupos visibles `k` y `k+1`. */
   drag = signal<{ l: string; r: string; lName: string; rName: string; lSeats: number; rSeats: number; from: number; to: number } | null>(null);
   private svg = viewChild<ElementRef<SVGSVGElement>>('svg');
@@ -124,7 +138,9 @@ export class Hemicycle {
     const lSeats = b - d.from, rSeats = d.to - b;
     if (lSeats === d.lSeats) return;
     this.drag.set({ ...d, lSeats, rSeats });
-    this.seatsChange.emit({ ...this.seats(), [d.l]: lSeats, [d.r]: rSeats });
+    const next: Record<string, number> = { ...this.seats(), [d.l]: lSeats, [d.r]: rSeats };
+    delete next[FREE]; // los libres son lo que falta hasta 350
+    this.seatsChange.emit(next);
   }
 
   up(ev: PointerEvent) {
