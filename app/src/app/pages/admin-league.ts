@@ -22,7 +22,7 @@ interface View {
   template: `
     <ion-header class="ion-no-border">
       <ion-toolbar>
-        <ion-buttons slot="start"><ion-back-button defaultHref="/admin" text="" /></ion-buttons>
+        <ion-buttons slot="start"><ion-back-button defaultHref="/ajustes/admin" text="" /></ion-buttons>
         <ion-title>{{ v()?.league?.name ?? 'Liga' }}</ion-title>
       </ion-toolbar>
     </ion-header>

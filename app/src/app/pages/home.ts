@@ -4,6 +4,7 @@ import { MAJORITY } from '../core/constants';
 import { Api, ApiError } from '../core/api';
 import { Auth } from '../core/auth';
 import { countdown, madridTime, shortTime } from '../core/format';
+import { PredictionStatus } from '../core/prediction-status';
 import { IONIC } from '../core/ionic';
 import { Config, LeagueSummary, Party, Plan, Prediction } from '../core/models';
 import { blockSeats, describePlan } from '../core/parties';
@@ -109,7 +110,7 @@ import { Avatar } from '../ui/avatar';
               <a routerLink="/ligas" class="text-[13px] font-semibold text-[color:var(--wh-ink)] no-underline">Ver todas</a>
             </div>
             @for (l of leagues().slice(0, 4); track l.id) {
-              <div class="wh-row wh-row-link wh-rule" [routerLink]="['/liga', l.id]">
+              <div class="wh-row wh-row-link wh-rule" [routerLink]="['/ligas', l.id]">
                 <div class="min-w-0 flex-1">
                   <div class="truncate text-[15px] font-semibold">{{ l.name }}</div>
                   <div class="wh-muted text-[13px]">{{ l.memberCount }} {{ l.memberCount === 1 ? 'participante' : 'participantes' }}</div>
@@ -163,6 +164,8 @@ export class HomePage {
   }
   ionViewDidLeave() { clearInterval(this.timer); }
 
+  private status = inject(PredictionStatus);
+
   async load() {
     try {
       const [c, p, pr, l] = await Promise.all([
@@ -174,6 +177,7 @@ export class HomePage {
       this.config.set(c);
       this.parties.set(p.parties);
       this.prediction.set(pr.prediction);
+      this.status.set(!!pr.prediction);
       this.updatedAt.set(pr.updatedAt);
       this.leagues.set(l.leagues);
       this.error.set('');

@@ -146,3 +146,12 @@ ion-input.wh-input, ion-textarea.wh-input {
   .wh-input-plain:focus { border-color: var(--wh-ink); box-shadow: 0 0 0 3px rgba(19, 26, 43, 0.08); }
   .wh-code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; }
 }
+
+/* Aviso «porra pendiente» en la pestaña */
+ion-badge.wh-tab-badge {
+  --background: var(--wh-accent); --color: #fff; --padding-start: 0; --padding-end: 0; --padding-top: 0; --padding-bottom: 0;
+  min-width: 16px; height: 16px; border-radius: 999px; font-size: 10px; font-weight: 800; line-height: 16px;
+  box-shadow: 0 0 0 2px #fff; animation: wh-pulse 2.4s ease-in-out infinite;
+}
+@keyframes wh-pulse { 0%, 100% { box-shadow: 0 0 0 2px #fff, 0 0 0 2px rgba(159, 29, 44, .35); } 50% { box-shadow: 0 0 0 2px #fff, 0 0 0 7px rgba(159, 29, 44, 0); } }
+@media (prefers-reduced-motion: reduce) { ion-badge.wh-tab-badge { animation: none; } }

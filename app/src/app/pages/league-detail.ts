@@ -153,7 +153,7 @@ export class LeagueDetailPage implements OnInit {
     } finally { this.savingPublic.set(false); }
   }
 
-  open(userId: string, can: boolean) { if (can) void this.router.navigate(['/liga', this.id, 'porra', userId]); }
+  open(userId: string, can: boolean) { if (can) void this.router.navigate(['/ligas', this.id, 'porra', userId]); }
 
   private link() {
     const v = this.view()!;

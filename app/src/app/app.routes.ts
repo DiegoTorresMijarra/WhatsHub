@@ -17,12 +17,18 @@ export const routes: Routes = [
       { path: 'porra', loadComponent: () => import('./pages/my-prediction').then((m) => m.MyPredictionPage) },
       { path: 'ligas', loadComponent: () => import('./pages/leagues').then((m) => m.LeaguesPage) },
       { path: 'ajustes', loadComponent: () => import('./pages/settings').then((m) => m.SettingsPage) },
+      // Pantallas internas dentro de las pestañas: la barra inferior sigue visible para poder volver.
+      { path: 'ligas/:id', loadComponent: () => import('./pages/league-detail').then((m) => m.LeagueDetailPage) },
+      { path: 'ligas/:id/porra/:userId', loadComponent: () => import('./pages/participant').then((m) => m.ParticipantPage) },
+      { path: 'ajustes/admin', canActivate: [adminGuard], loadComponent: () => import('./pages/admin').then((m) => m.AdminPage) },
+      { path: 'ajustes/admin/liga/:id', canActivate: [adminGuard], loadComponent: () => import('./pages/admin-league').then((m) => m.AdminLeaguePage) },
       { path: '', pathMatch: 'full', redirectTo: 'inicio' },
     ],
   },
-  { path: 'liga/:id', canActivate: [authGuard], loadComponent: () => import('./pages/league-detail').then((m) => m.LeagueDetailPage) },
-  { path: 'liga/:id/porra/:userId', canActivate: [authGuard], loadComponent: () => import('./pages/participant').then((m) => m.ParticipantPage) },
-  { path: 'admin', canActivate: [authGuard, adminGuard], loadComponent: () => import('./pages/admin').then((m) => m.AdminPage) },
-  { path: 'admin/liga/:id', canActivate: [authGuard, adminGuard], loadComponent: () => import('./pages/admin-league').then((m) => m.AdminLeaguePage) },
+  // Rutas antiguas (enlaces ya compartidos).
+  { path: 'liga/:id', redirectTo: 'ligas/:id' },
+  { path: 'liga/:id/porra/:userId', redirectTo: 'ligas/:id/porra/:userId' },
+  { path: 'admin', redirectTo: 'ajustes/admin' },
+  { path: 'admin/liga/:id', redirectTo: 'ajustes/admin/liga/:id' },
   { path: '**', redirectTo: '' },
 ];

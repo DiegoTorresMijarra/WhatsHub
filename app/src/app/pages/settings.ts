@@ -72,7 +72,7 @@ import { shortTime } from '../core/format';
 
         <div class="wh-card overflow-hidden">
           @if (auth.user()?.isAdmin) {
-            <div class="wh-row wh-row-link py-4" routerLink="/admin">
+            <div class="wh-row wh-row-link py-4" routerLink="/ajustes/admin">
               <ion-icon name="shield-checkmark-outline" class="text-xl wh-ink2" />
               <div class="flex-1">
                 <div class="text-[15px] font-semibold">Panel de administración</div>

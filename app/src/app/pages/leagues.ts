@@ -61,7 +61,7 @@ import { LeagueSummary } from '../core/models';
         } @else {
           <div class="wh-card overflow-hidden">
             @for (l of leagues(); track l.id) {
-              <div class="wh-row wh-row-link py-4" [routerLink]="['/liga', l.id]">
+              <div class="wh-row wh-row-link py-4" [routerLink]="['/ligas', l.id]">
                 <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[color:var(--wh-sunken)] wh-display text-lg">{{ l.name[0]?.toUpperCase() }}</div>
                 <div class="min-w-0 flex-1">
                   <div class="truncate text-[15px] font-semibold">{{ l.name }}</div>
@@ -122,7 +122,7 @@ export class LeaguesPage {
 
   private async call(fn: () => Promise<{ league: { id: string } }>) {
     this.error.set('');
-    try { const r = await fn(); await this.load(); await this.router.navigate(['/liga', r.league.id]); }
+    try { const r = await fn(); await this.load(); await this.router.navigate(['/ligas', r.league.id]); }
     catch (e) { this.error.set(e instanceof ApiError ? e.message : 'Error de red'); }
   }
 }

@@ -115,8 +115,17 @@ Sin `BREVO_API_KEY` el email se imprime en consola. Para enviarlo de verdad:
 - Se ve en **Perfil** (pie: «versión abc1234 · fecha») y en **Admin → Resumen** (API vs. web, «Al día» / «Desactualizada»).
 - En local, `APP_COMMIT=loquesea npm run dev:local` simula un despliegue distinto para probar el aviso.
 
+## Rellenar la porra
+
+- Dos pasos: **1 · Escaños** (hay que cuadrar 350 para seguir) y **2 · Pactómetro** (planes A y B).
+- Plantillas para no partir de cero (`app/src/app/core/templates.ts`):
+  - **Resultados 2023**: el Congreso del 23J llevado a los partidos actuales (Sumar 31 → Frente Amplio 25, Podemos 4, Compromís 2; ERC → ERC-Podemos; CC → CC-PC; UPN → Otros).
+  - **Estimación CIS**: el % de voto del CIS convertido a escaños con D'Hondt nacional (aproximado; el real es por provincia).
+- El hemiciclo es arrastrable: mueve la frontera entre dos partidos vecinos. Para afinar, botones − / +.
+- La pestaña «Mi porra» muestra un aviso (!) mientras el usuario no la tenga guardada y no haya cerrado.
+
 ## Panel de administración
-Entra con un email de `ADMIN_EMAILS` → **Perfil → Panel de administración** (`/admin`):
+Entra con un email de `ADMIN_EMAILS` → **Perfil → Panel de administración** (`/ajustes/admin`):
 
 - **Resumen**: usuarios, porras, ligas, cuenta atrás del cierre, media de escaños por partido y planes A/B más repetidos (agregados, sin revelar porras individuales).
 - **Ligas**: todas las ligas con código, creador y porras rellenadas; al entrar en una, sus participantes (las puntuaciones solo tras el cierre).

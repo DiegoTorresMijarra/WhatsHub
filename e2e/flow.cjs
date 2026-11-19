@@ -40,9 +40,13 @@ async function login(page, email, name, path = '/') {
 }
 async function fillPorra(page, seats, cand, supporters, planB) {
   await page.click('ion-tab-button[tab=porra]');
-  await page.waitForSelector('text=Reparto de escaños'); await sleep(500);
-  const inputs = page.locator('page-my-prediction input[type=number]');
+  await page.waitForSelector('page-my-prediction button[data-step="1"]'); await sleep(300);
+  const pg = page.locator('page-my-prediction');
+  await pg.locator('button[data-step="1"]').click(); await sleep(300);
+  const inputs = pg.locator('input[type=number]');
+  if (await pg.locator('[data-template=clear]').count()) await pg.locator('[data-template=clear]').click();
   for (let i = 0; i < seats.length; i++) await inputs.nth(i).fill(String(seats[i]));
+  await pg.locator('ion-button[data-next]').click(); await page.waitForSelector('text=Paso 2 de 2'); await sleep(300);
   const plans = page.locator('plan-editor');
   await plans.nth(0).locator('button[data-cand]', { hasText: cand }).click(); await sleep(200);
   for (const s of supporters) await plans.nth(0).locator('button[data-sup]', { hasText: s }).click();
@@ -86,11 +90,31 @@ async function fillPorra(page, seats, cand, supporters, planB) {
   await A.click('ion-alert button:has-text("Ocultar")');
   await A.waitForSelector('text=Las porras se revelan al cierre'); await sleep(300);
 
+  step('A: aviso de porra pendiente en la pestaña');
+  await A.waitForSelector('ion-tab-button[tab=porra] [data-porra-pending]');
+  await A.screenshot({ path: `${out}/e2c-liga-con-tabbar.png` });
+
+  step('A: plantilla CIS + arrastre en el hemiciclo');
+  await A.click('ion-tab-button[tab=porra]'); await A.waitForSelector('[data-template=cis]'); await sleep(400);
+  await A.screenshot({ path: `${out}/e3a-paso1-vacio.png` });
+  await A.click('[data-template=cis]'); await A.waitForSelector('text=Reparto completo'); await sleep(300);
+  const seatsOf = () => A.locator('page-my-prediction input[type=number]').evaluateAll((els) => els.map((e) => +e.value));
+  const before = await seatsOf();
+  const box = await A.locator('page-my-prediction wh-hemicycle svg').boundingBox();
+  // Frontera izquierda→derecha: arrastra desde el centro-arriba hacia la derecha.
+  await A.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.12); await A.mouse.down();
+  await A.mouse.move(box.x + box.width * 0.62, box.y + box.height * 0.2, { steps: 8 }); await sleep(150);
+  await A.screenshot({ path: `${out}/e3b-arrastre.png` });
+  await A.mouse.up();
+  const after = await seatsOf();
+  if (JSON.stringify(before) === JSON.stringify(after)) throw new Error('El arrastre no cambió escaños');
+  if (after.reduce((a, b) => a + b, 0) !== 350) throw new Error('El arrastre no conserva 350');
+  await A.screenshot({ path: `${out}/e3c-paso1-plantilla.png` });
+
   step('A: plan B compatible con A → no deja guardar');
-  await A.goBack(); await A.waitForSelector('page-leagues');
   await fillPorra(A, [140, 110, 60, 40], 'PSOE', ['Vox'], { cand: 'PSOE', sup: ['Vox', 'PP'] });
   await A.waitForSelector('text=no pueden ser compatibles');
-  if (!(await A.locator('ion-footer ion-button').evaluate((e) => e.disabled))) throw new Error('Guardar debería estar deshabilitado');
+  if (!(await A.locator('ion-footer ion-button:has-text("Guardar porra")').evaluate((e) => e.disabled))) throw new Error('Guardar debería estar deshabilitado');
   await A.screenshot({ path: `${out}/e3-compatibles.png` });
 
   step('A: plan B alternativo → guarda y vuelve al inicio');
@@ -99,6 +123,7 @@ async function fillPorra(page, seats, cand, supporters, planB) {
   await A.click('ion-button:has-text("Guardar porra")');
   await A.waitForSelector('text=Así queda el Congreso'); await sleep(800);
   await A.screenshot({ path: `${out}/e5-inicio-resumen.png` });
+  if (await A.locator('[data-porra-pending]').count()) throw new Error('El aviso de porra pendiente debería desaparecer');
   step('porra A guardada; inicio muestra el resumen');
 
   step('A: votante orgulloso (perfil)');

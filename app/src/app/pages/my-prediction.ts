@@ -1,6 +1,6 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
-import { ToastController } from '@ionic/angular';
+import { AlertController, IonContent, ToastController } from '@ionic/angular';
 import { TOTAL_SEATS } from '@shared/scoring.config';
 import { validatePrediction } from '@shared/validation';
 import { Api, ApiError } from '../core/api';
@@ -8,12 +8,15 @@ import { madridTime } from '../core/format';
 import { IONIC } from '../core/ionic';
 import { Config, Party, Plan, Prediction } from '../core/models';
 import { partyColor } from '../core/parties';
+import { PredictionStatus } from '../core/prediction-status';
+import { SeatTemplate, TEMPLATES } from '../core/templates';
+import { Hemicycle } from '../ui/hemicycle';
 import { SeatBar } from '../ui/seat-bar';
 import { PlanEditor } from './plan-editor';
 
 @Component({
   selector: 'page-my-prediction',
-  imports: [PlanEditor, SeatBar, ...IONIC],
+  imports: [PlanEditor, SeatBar, Hemicycle, ...IONIC],
   template: `
     <ion-header class="ion-no-border">
       <ion-toolbar>
@@ -22,6 +25,25 @@ import { PlanEditor } from './plan-editor';
       @if (!loading() && !loadError()) {
         <div class="border-b border-[color:var(--wh-line)] bg-[color:var(--wh-paper)] px-4 pb-3">
           <div class="mx-auto max-w-xl">
+            <!-- Pasos -->
+            <div class="mb-3 grid grid-cols-2 gap-2" role="tablist" aria-label="Pasos de la porra">
+              @for (s of steps; track s.n) {
+                <button type="button" role="tab" [attr.aria-selected]="stepN() === s.n" [attr.data-step]="s.n"
+                        class="flex items-center gap-2 rounded-xl border-0 bg-transparent px-0 py-0 text-left disabled:opacity-40"
+                        [disabled]="s.n === 2 && !seatsOk()" (click)="go(s.n)">
+                  <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold"
+                        [style.background]="stepN() === s.n ? 'var(--wh-ink)' : (s.n === 1 && seatsOk() ? 'var(--wh-ok-soft)' : 'var(--wh-sunken)')"
+                        [style.color]="stepN() === s.n ? '#fff' : (s.n === 1 && seatsOk() ? 'var(--wh-ok)' : 'var(--wh-muted)')">
+                    @if (s.n === 1 && seatsOk() && stepN() !== 1) { <ion-icon name="checkmark" /> } @else { {{ s.n }} }
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-[13px] font-semibold" [style.color]="stepN() === s.n ? 'var(--wh-ink)' : 'var(--wh-muted)'">{{ s.label }}</span>
+                    <span class="mt-1 block h-[3px] rounded-full" [style.background]="stepN() >= s.n ? 'var(--wh-ink)' : 'var(--wh-line)'"></span>
+                  </span>
+                </button>
+              }
+            </div>
+            @if (stepN() === 1) {
             <div class="mb-2 flex items-baseline justify-between">
               <span class="wh-muted text-[13px] font-medium">
                 @if (diff() === 0) { Reparto completo }
@@ -33,6 +55,7 @@ import { PlanEditor } from './plan-editor';
               </span>
             </div>
             <wh-seat-bar [seats]="seats()" [parties]="parties()" />
+            }
           </div>
         </div>
       }
@@ -48,11 +71,36 @@ import { PlanEditor } from './plan-editor';
             <div class="wh-notice"><ion-icon name="information-circle-outline" /><span>Editable hasta el <b>{{ time(config()?.closesAt) }}</b>. Vale para todas tus ligas.</span></div>
           }
 
+          @if (stepN() === 1) {
           <section class="flex flex-col gap-3">
             <div>
-              <div class="wh-eyebrow">Paso 1</div>
+              <div class="wh-eyebrow">Paso 1 de 2</div>
               <h2 class="wh-h2 m-0 mt-1">Reparto de escaños</h2>
+              <p class="wh-ink2 m-0 mt-1 text-sm leading-relaxed">Reparte los 350 escaños del Congreso. Parte de una plantilla y ajústala.</p>
             </div>
+
+            @if (!locked()) {
+              <div class="flex flex-wrap gap-2" data-templates>
+                @for (t of templates; track t.id) {
+                  <button type="button" class="wh-chip" [attr.data-template]="t.id" (click)="applyTemplate(t)" [title]="t.hint">
+                    <ion-icon name="copy-outline" />{{ t.label }}
+                  </button>
+                }
+                @if (total() > 0) {
+                  <button type="button" class="wh-chip" data-template="clear" (click)="clear()"><ion-icon name="refresh-outline" />Vaciar</button>
+                }
+              </div>
+            }
+
+            <div class="wh-card wh-card-pad flex flex-col gap-2">
+              <wh-hemicycle [seats]="seats()" [parties]="parties()" [editable]="!locked()" [legend]="false"
+                            [centerValue]="total()" centerLabel="de 350" (seatsChange)="setAll($event)" />
+              <p class="wh-muted m-0 text-center text-[12px] leading-snug">
+                @if (total() === 0) { Elige una plantilla para empezar, o mete los escaños abajo. }
+                @else if (!locked()) { Arrastra sobre el hemiciclo para mover la frontera entre dos partidos vecinos. Afina abajo con − y +. }
+              </p>
+            </div>
+
             <div class="wh-card overflow-hidden">
               @for (p of parties(); track p.id) {
                 <div class="wh-row py-3">
@@ -80,17 +128,19 @@ import { PlanEditor } from './plan-editor';
             </div>
           </section>
 
+          } @else {
           <section class="flex flex-col gap-3">
             <div>
-              <div class="wh-eyebrow">Paso 2</div>
+              <div class="wh-eyebrow">Paso 2 de 2</div>
               <h2 class="wh-h2 m-0 mt-1">Pactómetro</h2>
               <p class="wh-ink2 m-0 mt-1 text-sm leading-relaxed">¿Quién gobernará? El Plan A puntúa entero y el Plan B la mitad. Deben ser alternativas distintas: ningún bloque puede contener al otro.</p>
             </div>
             <plan-editor which="A" [plan]="planA()" [parties]="parties()" [seats]="seats()" [disabled]="locked()" (planChange)="planA.set($event)" />
             <plan-editor which="B" [plan]="planB()" [parties]="parties()" [seats]="seats()" [disabled]="locked()" (planChange)="planB.set($event)" />
           </section>
+          }
 
-          @if (errors().length && touched()) {
+          @if (stepN() === 2 && errors().length && touched()) {
             <div class="wh-notice wh-notice-warn">
               <ion-icon name="alert-circle-outline" />
               <ul class="m-0 list-none p-0">@for (e of errors(); track e) { <li>{{ e }}</li> }</ul>
@@ -104,13 +154,27 @@ import { PlanEditor } from './plan-editor';
       <ion-footer class="ion-no-border">
         <div class="border-t border-[color:var(--wh-line)] bg-[color:var(--wh-paper)] px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
           <div class="mx-auto flex max-w-xl items-center gap-3">
-            <div class="min-w-0 flex-1 text-[13px] leading-tight">
-              @if (errors().length) { <span class="wh-muted">{{ errors()[0] }}</span> }
-              @else { <span style="color: var(--wh-ok)" class="font-medium">Lista para guardar</span> }
-            </div>
-            <ion-button [disabled]="errors().length > 0 || saving()" (click)="save()">
-              @if (saving()) { <ion-spinner name="dots" /> } @else { Guardar porra }
-            </ion-button>
+            @if (stepN() === 1) {
+              <div class="min-w-0 flex-1 text-[13px] leading-tight">
+                @if (seatsOk()) { <span style="color: var(--wh-ok)" class="font-medium">Reparto completo</span> }
+                @else if (diff() > 0) { <span class="wh-muted">Faltan {{ diff() }} escaños por repartir</span> }
+                @else { <span class="wh-muted">Sobran {{ -diff() }} escaños</span> }
+              </div>
+              <ion-button data-next [disabled]="!seatsOk()" (click)="go(2)">Siguiente<ion-icon slot="end" name="arrow-forward" /></ion-button>
+            } @else {
+              <div class="flex w-full flex-col gap-2">
+                <div class="text-[13px] leading-tight">
+                  @if (errors().length) { <span class="wh-muted">{{ errors()[0] }}</span> }
+                  @else { <span style="color: var(--wh-ok)" class="font-medium">Lista para guardar</span> }
+                </div>
+                <div class="flex items-center gap-3">
+                  <ion-button fill="outline" data-back (click)="go(1)"><ion-icon slot="start" name="chevron-back" />Escaños</ion-button>
+                  <ion-button class="flex-1" [disabled]="errors().length > 0 || saving()" (click)="save()">
+                    @if (saving()) { <ion-spinner name="dots" /> } @else { Guardar porra }
+                  </ion-button>
+                </div>
+              </div>
+            }
           </div>
         </div>
       </ion-footer>
@@ -123,7 +187,13 @@ export class MyPredictionPage {
   private api = inject(Api);
   private router = inject(Router);
   private toasts = inject(ToastController);
+  private alerts = inject(AlertController);
+  private status = inject(PredictionStatus);
+  private content = viewChild(IonContent);
   TOTAL = TOTAL_SEATS;
+  templates = TEMPLATES;
+  steps = [{ n: 1 as const, label: 'Escaños' }, { n: 2 as const, label: 'Pactómetro' }];
+  stepN = signal<1 | 2>(1);
 
   subtitle(p: Party): string {
     const who = p.isOther ? 'Resto de partidos' : (p.candidate ?? (p.name !== p.shortName ? p.name : ''));
@@ -144,12 +214,13 @@ export class MyPredictionPage {
   locked = computed(() => !!this.config()?.closed);
   total = computed(() => this.parties().reduce((s, p) => s + (this.seats()[p.id] ?? 0), 0));
   diff = computed(() => TOTAL_SEATS - this.total());
+  seatsOk = computed(() => this.diff() === 0);
   errors = computed(() => validatePrediction(this.current(), this.parties()));
   /** Solo mostramos la lista de errores si ya se ha empezado a rellenar. */
   touched = computed(() => this.total() > 0);
   private current = (): Prediction => ({ seats: this.seats(), planA: this.planA(), planB: this.planB() });
 
-  ionViewWillEnter() { void this.load(); }
+  ionViewWillEnter() { this.stepN.set(1); void this.load(); }
 
   async load() {
     try {
@@ -173,12 +244,31 @@ export class MyPredictionPage {
     this.msg.set('');
   }
   step(id: string, d: number) { this.setSeats(id, String((this.seats()[id] ?? 0) + d)); }
+  setAll(seats: Record<string, number>) { this.seats.set(seats); this.msg.set(''); }
+
+  go(n: 1 | 2) {
+    if (n === 2 && !this.seatsOk()) return;
+    this.stepN.set(n);
+    void this.content()?.scrollToTop(250);
+  }
+
+  async applyTemplate(t: SeatTemplate) {
+    const apply = () => this.setAll(t.seats(this.parties()));
+    if (this.total() === 0) return apply();
+    const a = await this.alerts.create({
+      header: t.label, message: 'Se sustituirá tu reparto actual por esta plantilla.',
+      buttons: [{ text: 'Cancelar', role: 'cancel' }, { text: 'Usar plantilla', handler: apply }],
+    });
+    await a.present();
+  }
+  clear() { this.setAll(Object.fromEntries(this.parties().map((p) => [p.id, 0]))); }
 
   async save() {
     this.saving.set(true);
     this.msg.set('');
     try {
       await this.api.put('/prediction', this.current());
+      this.status.set(true);
       (await this.toasts.create({ message: 'Porra guardada · vale para todas tus ligas', duration: 2200, position: 'top', icon: 'checkmark-circle' })).present();
       await this.router.navigate(['/inicio']);
     } catch (e) {

@@ -128,6 +128,6 @@ export class JoinPage {
     finally { this.busy.set(false); }
   }
 
-  goLeague(id: string) { return this.router.navigate(['/liga', id], { replaceUrl: true }); }
+  goLeague(id: string) { return this.router.navigate(['/ligas', id], { replaceUrl: true }); }
   later() { void this.router.navigate(['/inicio'], { replaceUrl: true }); }
 }

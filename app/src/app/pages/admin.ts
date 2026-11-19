@@ -184,7 +184,7 @@ interface AdminUser {
                 <span>Liga</span><span>Código</span><span>Creador</span><span>Porras</span><span>Creada</span><span></span>
               </div>
               @for (l of filteredLeagues(); track l.id) {
-                <a class="wh-row wh-row-link grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 py-3.5 text-inherit no-underline md:grid-cols-[2fr_1fr_1.5fr_1fr_1fr_20px]" [routerLink]="['/admin/liga', l.id]">
+                <a class="wh-row wh-row-link grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 py-3.5 text-inherit no-underline md:grid-cols-[2fr_1fr_1.5fr_1fr_1fr_20px]" [routerLink]="['/ajustes/admin/liga', l.id]">
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5"><span class="truncate text-[15px] font-semibold">{{ l.name }}</span>@if (l.publicPredictions) { <span class="wh-pill"><ion-icon name="globe-outline" />Pública</span> }</div>
                     <div class="wh-muted text-[12px] md:hidden">{{ l.inviteCode }} · {{ l.owner.displayName }}</div>
