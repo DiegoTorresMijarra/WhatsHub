@@ -129,7 +129,7 @@ Sin `BREVO_API_KEY` el email se imprime en consola. Para enviarlo de verdad:
 | Variable | Valor recomendado | Para qué |
 |---|---|---|
 | `MAIL_FROM_NAME` | `WhatsHub` | Nombre del remitente que ve el usuario |
-| `MAIL_FROM_EMAIL` | dirección propia del proyecto (p. ej. `porra.whatshub@gmail.com`) | Remitente. **Debe estar verificado en Brevo** (Senders) o los correos fallan |
+| `MAIL_FROM_EMAIL` | `whatshub@8841648.brevosend.com` (dominio de envío que Brevo asigna a la cuenta) | Remitente. Debe ser un dominio/remitente válido en Brevo o los correos fallan |
 | `CONTACT_EMAIL` | la misma dirección del proyecto | Se muestra en Perfil → Contacto, en el login y en el pie del correo; también es el «Responder a» |
 
 Orden seguro para cambiar el remitente: crear la dirección → añadirla y verificarla en Brevo → cambiar `MAIL_FROM_EMAIL` en Vercel → redesplegar.
