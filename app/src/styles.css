@@ -202,7 +202,10 @@ ion-tab-bar.wh-glass-bar ion-tab-button ion-label {
   font-size: 11px; margin-top: 2px; max-height: 14px; opacity: 1; overflow: hidden;
   transition: max-height .3s cubic-bezier(.2, .8, .2, 1), opacity .2s ease, margin .3s;
 }
-ion-tab-bar.wh-glass-bar.wh-compact ion-tab-button ion-label { max-height: 0; opacity: 0; margin-top: 0; }
+ion-tab-bar.wh-glass-bar.wh-compact ion-tab-button ion-label { position: absolute; max-height: 0; opacity: 0; margin: 0; pointer-events: none; }
+/* Sin texto, el icono queda centrado en la píldora (Ionic reserva márgenes para la etiqueta) */
+ion-tab-bar.wh-glass-bar ion-tab-button ion-icon { transition: margin .3s cubic-bezier(.2, .8, .2, 1); }
+ion-tab-bar.wh-glass-bar.wh-compact ion-tab-button ion-icon { margin: 0; }
 ion-tab-bar.wh-glass-bar ion-badge.wh-tab-badge { top: 4px; }
 /* El contenido pasa por debajo del cristal: dejamos hueco al final de cada página y bajo los pies fijos */
 ion-tabs ion-content { --padding-bottom: var(--wh-bar-space); }
