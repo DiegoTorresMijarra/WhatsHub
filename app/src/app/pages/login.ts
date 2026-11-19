@@ -48,8 +48,8 @@ import { Brand } from '../ui/brand';
                 <ion-icon name="mail-outline" class="text-2xl wh-muted" />
                 <p class="wh-ink2 m-0 mt-1 text-sm leading-relaxed">Revisa <b class="text-[color:var(--wh-ink)]">{{ email }}</b>.<br />Abre el enlace o escribe el código.</p>
               </div>
-              <input class="wh-input-plain wh-num text-center text-2xl tracking-[0.5em]" name="code" inputmode="numeric" maxlength="6"
-                     autocomplete="one-time-code" placeholder="······" [(ngModel)]="code" />
+              <input class="wh-input-plain wh-num text-center text-2xl tracking-[0.5em]" name="code" inputmode="numeric"
+                     autocomplete="one-time-code" placeholder="······" [ngModel]="code" (input)="onCode($any($event.target))" />
               <ion-button type="submit" expand="block" [disabled]="busy() || code.length !== 6">
                 @if (busy()) { <ion-spinner name="dots" /> } @else { Entrar }
               </ion-button>
@@ -90,6 +90,15 @@ export class LoginPage {
       this.step.set('code');
     });
   }
+  /** Solo dígitos: al pegar «517 340» (como viene en el correo) quita espacios y guiones. Con 6, entra solo. */
+  onCode(el: HTMLInputElement) {
+    const digits = el.value.replace(/\D/g, '').slice(0, 6);
+    if (el.value !== digits) el.value = digits;
+    const completed = digits.length === 6 && this.code.length !== 6;
+    this.code = digits;
+    if (completed && !this.busy()) void this.verify();
+  }
+
   async verify() {
     await this.run(() => this.auth.verify({ email: this.email.trim(), code: this.code.trim() }));
   }

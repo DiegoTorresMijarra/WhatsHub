@@ -34,8 +34,8 @@ async function login(page, email, name, path = '/') {
   await page.waitForSelector('input[name=code]');
   const mail = await (await fetch(`${BASE}/__dev/mail?to=${encodeURIComponent(email)}`)).text();
   const code = mail.match(/código: (\d{6})/)[1];
-  await page.fill('input[name=code]', code); await sleep(200);
-  await page.click('ion-button[type=submit]');
+  // Como al pegarlo del correo («123 456»): se quitan los espacios y entra solo al completar 6 dígitos.
+  await page.fill('input[name=code]', `${code.slice(0, 3)} ${code.slice(3)}`);
   // Primer acceso: obligatorio elegir nombre.
   await page.waitForSelector('page-welcome');
   if (out && page.who === 'diego') await page.screenshot({ path: `${out}/e0-bienvenida.png` });
