@@ -26,7 +26,7 @@ interface View {
         <ion-title>{{ v()?.league?.name ?? 'Liga' }}</ion-title>
       </ion-toolbar>
     </ion-header>
-    <ion-content>
+    <ion-content [scrollEvents]="true">
       @if (v(); as d) {
         <div class="wh-page-wide max-w-3xl">
           <div class="wh-card grid grid-cols-3 divide-x divide-[color:var(--wh-line)] py-4 text-center">

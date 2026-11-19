@@ -17,7 +17,7 @@ import { Avatar } from '../ui/avatar';
         <ion-title>{{ data()?.user?.displayName ?? 'Porra' }}</ion-title>
       </ion-toolbar>
     </ion-header>
-    <ion-content>
+    <ion-content [scrollEvents]="true">
       @if (data(); as d) {
         <div class="wh-page">
           <div class="flex items-center gap-3">

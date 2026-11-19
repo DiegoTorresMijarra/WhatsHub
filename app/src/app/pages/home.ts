@@ -15,7 +15,7 @@ import { Avatar } from '../ui/avatar';
   selector: 'page-home',
   imports: [RouterLink, Hemicycle, Avatar, ...IONIC],
   template: `
-    <ion-content>
+    <ion-content [scrollEvents]="true">
       <ion-refresher slot="fixed" (ionRefresh)="refresh($event)"><ion-refresher-content /></ion-refresher>
       <div class="wh-page pt-[calc(env(safe-area-inset-top)+28px)]">
         <header class="flex items-end justify-between gap-3">

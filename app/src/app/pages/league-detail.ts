@@ -20,7 +20,7 @@ import { VoterChart } from '../ui/voter-chart';
         <ion-title>{{ view()?.league?.name ?? 'Liga' }}</ion-title>
       </ion-toolbar>
     </ion-header>
-    <ion-content>
+    <ion-content [scrollEvents]="true">
       @if (view(); as v) {
         <div class="wh-page">
           <div class="wh-card flex items-center justify-between gap-3 px-5 py-4">

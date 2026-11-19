@@ -17,7 +17,7 @@ import { shortTime } from '../core/format';
   imports: [FormsModule, RouterLink, Avatar, ...IONIC],
   template: `
     <ion-header class="ion-no-border"><ion-toolbar><ion-title>Perfil</ion-title></ion-toolbar></ion-header>
-    <ion-content>
+    <ion-content [scrollEvents]="true">
       <div class="wh-page">
         <div class="flex items-center gap-4">
           <wh-avatar class="ml-1.5" [name]="auth.user()?.displayName ?? ''" [party]="myParty()" [size]="64" />

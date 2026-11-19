@@ -23,6 +23,7 @@ const DOTS: Dot[] = (() => {
 })();
 const FREE = '__free';
 const FREE_COLOR = '#e2ded5';
+const DIM_COLOR = '#e4e1da';
 const DOT_R = ((SCALE * (1 - R0)) / (ROWS - 1)) * 0.36;
 
 /** Hemiciclo de 350 escaños coloreado por partido (izquierda → derecha). */
@@ -34,19 +35,23 @@ const DOT_R = ((SCALE * (1 - R0)) / (ROWS - 1)) * 0.36;
            [class.cursor-ew-resize]="editable()" [style.touch-action]="editable() ? 'none' : null"
            (pointerdown)="down($event)" (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="up($event)">
         @for (g of groups(); track g.id) {
-          <g [attr.fill]="g.color" class="transition-opacity" [class.opacity-25]="dim(g.id)"
-             (mouseenter)="hoverId = g.id" (mouseleave)="hoverId = null">
+          <g [attr.fill]="dim(g.id) ? DIM : g.color" class="wh-hemi-group" [class.cursor-pointer]="!editable() && g.id !== FREE_ID"
+             (click)="toggle(g.id)">
             <title>{{ g.name }} · {{ g.seats }} escaños</title>
             @for (d of g.dots; track $index) { <circle [attr.cx]="d.x" [attr.cy]="d.y" [attr.r]="R" /> }
           </g>
         }
-        <text [attr.x]="CX" [attr.y]="CY - 12" text-anchor="middle" class="wh-display" style="font-size: 20px; fill: var(--wh-ink)">{{ drag() ? drag()!.lSeats + ' · ' + drag()!.rSeats : centerValue() }}</text>
-        <text [attr.x]="CX" [attr.y]="CY - 1" text-anchor="middle" style="font-size: 6px; letter-spacing: .14em; fill: var(--wh-muted); font-weight: 600">{{ (drag() ? drag()!.lName + ' / ' + drag()!.rName : centerLabel()).toUpperCase() }}</text>
+        <text [attr.x]="CX" [attr.y]="CY - 12" text-anchor="middle" class="wh-display" style="font-size: 20px; fill: var(--wh-ink)">{{ drag() ? drag()!.lSeats + ' · ' + drag()!.rSeats : sel() ? sel()!.seats : centerValue() }}</text>
+        <text [attr.x]="CX" [attr.y]="CY - 1" text-anchor="middle" style="font-size: 6px; letter-spacing: .14em; fill: var(--wh-muted); font-weight: 600">{{ (drag() ? drag()!.lName + ' / ' + drag()!.rName : sel() ? sel()!.name : centerLabel()).toUpperCase() }}</text>
       </svg>
       @if (legend() && !empty()) {
-        <figcaption class="mt-3 flex flex-wrap justify-center gap-x-3.5 gap-y-1.5 text-xs">
+        <figcaption class="mt-4 flex flex-wrap justify-center gap-1.5 text-[13px]">
           @for (g of legendItems(); track g.id) {
-            <span class="inline-flex items-center gap-1.5 wh-ink2"><span class="wh-dot" [style.background]="g.color"></span>{{ g.name }} <b class="wh-num text-[color:var(--wh-ink)]">{{ g.seats }}</b></span>
+            <button type="button" class="wh-legend-item" [class.wh-legend-on]="selected() === g.id" [class.wh-legend-off]="selected() && selected() !== g.id"
+                    [attr.aria-pressed]="selected() === g.id" [attr.data-legend]="g.id" (click)="toggle(g.id)">
+              <span class="wh-dot h-2 w-2" [style.background]="selected() && selected() !== g.id ? DIM : g.color"></span>{{ g.name }}
+              <span class="wh-num">{{ g.seats }}</span>
+            </button>
           }
         </figcaption>
       }
@@ -66,7 +71,14 @@ export class Hemicycle {
   poolAfter = input<string | null>(null);
 
   readonly W = W; readonly H = H; readonly CX = CX; readonly CY = CY; readonly R = DOT_R; readonly all = DOTS;
-  hoverId: string | null = null;
+  readonly DIM = DIM_COLOR; readonly FREE_ID = FREE;
+  /** Partido resaltado al tocarlo (en el hemiciclo o en la leyenda): el resto pasa a gris. */
+  selected = signal<string | null>(null);
+  sel = computed(() => this.groups().find((g) => g.id === this.selected() && g.seats > 0) ?? null);
+  toggle(id: string) {
+    if (this.editable() || id === FREE) return;
+    this.selected.update((cur) => (cur === id ? null : id));
+  }
 
   empty = computed(() => Object.values(this.seats()).every((n) => !n));
   /**
@@ -99,7 +111,7 @@ export class Hemicycle {
   dim(id: string) {
     const d = this.drag();
     if (d) return id !== d.l && id !== d.r;
-    return !this.editable() && !!this.hoverId && this.hoverId !== id;
+    return !this.editable() && !!this.sel() && this.selected() !== id;
   }
 
   /** Índice de escaño (0..350) bajo el puntero, según el ángulo desde el centro del hemiciclo. */

@@ -60,7 +60,7 @@ import { PlanEditor } from './plan-editor';
         </div>
       }
     </ion-header>
-    <ion-content>
+    <ion-content [scrollEvents]="true">
       @if (loading()) { <div class="py-16 text-center"><ion-spinner name="dots" /></div> }
       @else if (loadError()) { <div class="wh-page"><div class="wh-notice wh-notice-bad"><ion-icon name="alert-circle-outline" />{{ loadError() }}</div></div> }
       @else {

@@ -11,13 +11,13 @@ import { LeagueSummary } from '../core/models';
   imports: [FormsModule, RouterLink, ...IONIC],
   template: `
     <ion-header class="ion-no-border"><ion-toolbar><ion-title>Ligas</ion-title></ion-toolbar></ion-header>
-    <ion-content>
+    <ion-content [scrollEvents]="true">
       <ion-refresher slot="fixed" (ionRefresh)="refresh($event)"><ion-refresher-content /></ion-refresher>
       <div class="wh-page">
         <p class="wh-ink2 m-0 text-[15px] leading-relaxed">Tu porra puntúa en todas tus ligas. Crea una para tu grupo o únete con un código de invitación.</p>
         <div class="grid grid-cols-2 gap-2">
           <ion-button (click)="creating.set(!creating())" [fill]="creating() ? 'outline' : 'solid'"><ion-icon slot="start" name="add" />Crear liga</ion-button>
-          <ion-button fill="outline" (click)="join()">Unirme con código</ion-button>
+          <ion-button fill="outline" (click)="join()" aria-label="Unirme con código">Unirme<ion-icon slot="end" name="arrow-forward" /></ion-button>
         </div>
 
         @if (creating()) {

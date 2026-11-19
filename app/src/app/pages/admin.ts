@@ -49,7 +49,7 @@ interface AdminUser {
         </div>
       </div>
     </ion-header>
-    <ion-content>
+    <ion-content [scrollEvents]="true">
       <div class="wh-page-wide">
         @if (error()) { <div class="wh-notice wh-notice-bad"><ion-icon name="alert-circle-outline" />{{ error() }}</div> }
 
