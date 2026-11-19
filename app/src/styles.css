@@ -173,13 +173,14 @@ ion-badge.wh-tab-badge {
 ion-tab-bar.wh-glass-bar {
   position: absolute; left: 14px; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 10px);
   max-width: 460px; margin: 0 auto; height: 64px; padding: 6px; contain: none; overflow: visible;
-  --background: rgba(255, 255, 255, 0.62); --border: 0; --color: var(--wh-ink-2); --color-selected: var(--wh-ink);
+  --background: rgba(255, 255, 255, 0.34); --border: 0; --color: var(--wh-ink-2); --color-selected: var(--wh-ink);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.62);
-  backdrop-filter: blur(22px) saturate(180%); -webkit-backdrop-filter: blur(22px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  box-shadow: 0 0 0 0.5px rgba(19, 26, 43, 0.08), 0 10px 30px -10px rgba(19, 26, 43, 0.28), 0 2px 6px rgba(19, 26, 43, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  /* Cristal: muy translúcido, desenfoque suave y un brillo en el borde superior */
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.30) 0%, rgba(255, 255, 255, 0.10) 100%);
+  backdrop-filter: blur(4px) saturate(200%) brightness(1.04); -webkit-backdrop-filter: blur(4px) saturate(200%) brightness(1.04);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 0 0 0.5px rgba(19, 26, 43, 0.10), 0 12px 28px -14px rgba(19, 26, 43, 0.30),
+    inset 0 1px 1px rgba(255, 255, 255, 0.85), inset 0 -1px 1px rgba(19, 26, 43, 0.04);
   transition: height .32s cubic-bezier(.2, .8, .2, 1), left .32s cubic-bezier(.2, .8, .2, 1), right .32s cubic-bezier(.2, .8, .2, 1);
 }
 ion-tab-bar.wh-glass-bar.wh-compact { height: 50px; left: 56px; right: 56px; }
@@ -205,7 +206,18 @@ ion-tab-bar.wh-glass-bar.wh-compact ion-tab-button ion-label { max-height: 0; op
 ion-tab-bar.wh-glass-bar ion-badge.wh-tab-badge { top: 4px; }
 /* El contenido pasa por debajo del cristal: dejamos hueco al final de cada página y bajo los pies fijos */
 ion-tabs ion-content { --padding-bottom: var(--wh-bar-space); }
+/* Páginas con pie fijo (p. ej. Mi porra): el hueco ya lo deja el pie, no lo duplicamos */
+ion-tabs .ion-page:has(> ion-footer) ion-content { --padding-bottom: 0px; }
+ion-tabs .ion-page:has(> ion-footer) ion-content .wh-page { padding-bottom: 20px; }
 ion-tabs ion-footer { margin-bottom: calc(var(--wh-bar-space) - env(safe-area-inset-bottom) - 12px); }
 @media (prefers-reduced-motion: reduce) {
   ion-tab-bar.wh-glass-bar, .wh-glass-pill, ion-tab-bar.wh-glass-bar ion-tab-button ion-label { transition: none; }
 }
+
+/*
+ * Chrome Android oculta su barra de direcciones cuando un contenedor de scroll ocupa exactamente toda la
+ * ventana («implicit root scroller»). Eso cambia el alto de la app a mitad de gesto y la barra de pestañas
+ * salta o queda cortada. Dejando 1 px libre abajo, ningún ion-content coincide con la ventana y la
+ * barra de direcciones se queda quieta: el menú permanece fijo abajo.
+ */
+ion-app { bottom: 1px; }

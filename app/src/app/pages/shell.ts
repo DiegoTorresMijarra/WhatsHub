@@ -31,6 +31,7 @@ export class ShellPage {
   index = signal(0);
   compact = signal(false);
   private lastY = 0;
+  private acc = 0;
 
   constructor() { void this.status.refresh(); }
 
@@ -39,14 +40,17 @@ export class ShellPage {
     if (i >= 0) this.index.set(i);
     this.compact.set(false);
     this.lastY = 0;
+    this.acc = 0;
   }
 
+  /** Compacta al bajar y expande al subir, con histéresis (24 px seguidos) para que no parpadee. */
   onScroll(ev: Event) {
     const y = (ev as CustomEvent<{ scrollTop: number }>).detail?.scrollTop ?? 0;
     const dy = y - this.lastY;
-    if (y < 24) this.compact.set(false);
-    else if (dy > 6) this.compact.set(true);
-    else if (dy < -6) this.compact.set(false);
-    if (Math.abs(dy) > 6 || y < 24) this.lastY = y;
+    this.lastY = y;
+    if (y < 24) { this.acc = 0; this.compact.set(false); return; }
+    this.acc = Math.sign(dy) === Math.sign(this.acc) ? this.acc + dy : dy;
+    if (this.acc > 24) this.compact.set(true);
+    else if (this.acc < -24) this.compact.set(false);
   }
 }

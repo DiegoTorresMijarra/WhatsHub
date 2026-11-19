@@ -24,6 +24,13 @@ const DOTS: Dot[] = (() => {
 const FREE = '__free';
 const FREE_COLOR = '#e2ded5';
 const DIM_COLOR = '#e4e1da';
+/** Color atenuado: gris como «máscara» por encima, dejando ver un poco el color del partido. */
+function dimmed(hex: string, amount = 0.26): string {
+  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return DIM_COLOR;
+  const [a, b] = [p(hex), p(DIM_COLOR)];
+  return '#' + a.map((v, i) => Math.round(v * amount + b[i] * (1 - amount)).toString(16).padStart(2, '0')).join('');
+}
 const DOT_R = ((SCALE * (1 - R0)) / (ROWS - 1)) * 0.36;
 
 /** Hemiciclo de 350 escaños coloreado por partido (izquierda → derecha). */
@@ -35,7 +42,7 @@ const DOT_R = ((SCALE * (1 - R0)) / (ROWS - 1)) * 0.36;
            [class.cursor-ew-resize]="editable()" [style.touch-action]="editable() ? 'none' : null"
            (pointerdown)="down($event)" (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="up($event)">
         @for (g of groups(); track g.id) {
-          <g [attr.fill]="dim(g.id) ? DIM : g.color" class="wh-hemi-group" [class.cursor-pointer]="!editable() && g.id !== FREE_ID"
+          <g [attr.fill]="dim(g.id) ? g.dimColor : g.color" class="wh-hemi-group" [class.cursor-pointer]="!editable() && g.id !== FREE_ID"
              (click)="toggle(g.id)">
             <title>{{ g.name }} · {{ g.seats }} escaños</title>
             @for (d of g.dots; track $index) { <circle [attr.cx]="d.x" [attr.cy]="d.y" [attr.r]="R" /> }
@@ -49,7 +56,7 @@ const DOT_R = ((SCALE * (1 - R0)) / (ROWS - 1)) * 0.36;
           @for (g of legendItems(); track g.id) {
             <button type="button" class="wh-legend-item" [class.wh-legend-on]="selected() === g.id" [class.wh-legend-off]="selected() && selected() !== g.id"
                     [attr.aria-pressed]="selected() === g.id" [attr.data-legend]="g.id" (click)="toggle(g.id)">
-              <span class="wh-dot h-2 w-2" [style.background]="selected() && selected() !== g.id ? DIM : g.color"></span>{{ g.name }}
+              <span class="wh-dot h-2 w-2" [style.background]="selected() && selected() !== g.id ? g.dimColor : g.color"></span>{{ g.name }}
               <span class="wh-num">{{ g.seats }}</span>
             </button>
           }
@@ -71,7 +78,7 @@ export class Hemicycle {
   poolAfter = input<string | null>(null);
 
   readonly W = W; readonly H = H; readonly CX = CX; readonly CY = CY; readonly R = DOT_R; readonly all = DOTS;
-  readonly DIM = DIM_COLOR; readonly FREE_ID = FREE;
+  readonly FREE_ID = FREE;
   /** Partido resaltado al tocarlo (en el hemiciclo o en la leyenda): el resto pasa a gris. */
   selected = signal<string | null>(null);
   sel = computed(() => this.groups().find((g) => g.id === this.selected() && g.seats > 0) ?? null);
@@ -100,7 +107,7 @@ export class Hemicycle {
       const n = Math.max(0, Math.min(g.seats, DOTS.length - i));
       const dots = DOTS.slice(i, i + n);
       i += n;
-      return { ...g, dots };
+      return { ...g, dots, dimColor: g.id === FREE ? FREE_COLOR : dimmed(g.color) };
     });
   });
   legendItems = computed(() => this.groups().filter((g) => g.seats > 0 && g.id !== FREE).sort((a, b) => b.seats - a.seats));
