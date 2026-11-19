@@ -192,10 +192,10 @@ body { transform: none; }
     inset 0 1px 1px rgba(255, 255, 255, 0.85), inset 0 -1px 1px rgba(19, 26, 43, 0.04);
   /* Solo se anima transform (GPU): se encoge hacia abajo, anclada a su sitio */
   transform-origin: 50% 100%; transform: translateZ(0) scale(1); will-change: transform;
-  transition: transform .42s cubic-bezier(.22, 1, .36, 1);
+  transition: transform .36s cubic-bezier(.25, .8, .25, 1);
   -webkit-tap-highlight-color: transparent;
 }
-.wh-nav.wh-compact { transform: translateZ(0) scale(0.84, 0.8); }
+.wh-nav.wh-compact { transform: translateZ(0) scale(0.86); }
 /* Píldora del seleccionado: se desliza entre pestañas */
 .wh-glass-pill {
   position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 4); border-radius: 999px;
@@ -210,11 +210,11 @@ body { transform: none; }
   font-weight: 600; letter-spacing: 0.01em; cursor: pointer; transition: color .25s;
 }
 .wh-nav-btn.wh-nav-on { color: #fff; }
-.wh-nav-btn ion-icon { font-size: 22px; transition: transform .42s cubic-bezier(.22, 1, .36, 1); }
-.wh-nav-label { font-size: 11px; line-height: 13px; transition: opacity .2s ease; }
+.wh-nav-btn ion-icon { font-size: 22px; transition: transform .36s cubic-bezier(.25, .8, .25, 1); }
+.wh-nav-label { font-size: 11px; line-height: 13px; transition: opacity .18s ease; }
 /* Sin texto: el icono baja al centro y se compensa el achatado de la barra */
 .wh-nav.wh-compact .wh-nav-label { opacity: 0; }
-.wh-nav.wh-compact .wh-nav-btn ion-icon { transform: translateY(7.5px) scale(1.12, 1.2); }
+.wh-nav.wh-compact .wh-nav-btn ion-icon { transform: translateY(7.5px) scale(1.08); }
 .wh-nav ion-badge.wh-tab-badge { position: absolute; top: 4px; left: calc(50% + 6px); }
 /* El contenido pasa por debajo del cristal: dejamos hueco al final de cada página y bajo los pies fijos */
 ion-tabs ion-content { --padding-bottom: var(--wh-bar-space); }
