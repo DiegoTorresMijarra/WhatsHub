@@ -43,7 +43,7 @@ async function login(page, email, name, path = '/') {
   await page.click('page-welcome ion-button[type=submit]');
 }
 async function fillPorra(page, seats, cand, supporters, planB) {
-  await page.click('ion-tab-button[tab=porra]');
+  await page.click('.wh-nav [data-tab=porra]');
   await page.waitForSelector('page-my-prediction button[data-step="1"]'); await sleep(300);
   const pg = page.locator('page-my-prediction');
   await pg.locator('button[data-step="1"]').click(); await sleep(300);
@@ -75,7 +75,7 @@ async function fillPorra(page, seats, cand, supporters, planB) {
   await A.screenshot({ path: `${out}/e1-inicio-vacio.png` });
 
   step('A: crear liga');
-  await A.click('ion-tab-button[tab=ligas]'); await A.waitForSelector('text=Crear liga'); await sleep(400);
+  await A.click('.wh-nav [data-tab=ligas]'); await A.waitForSelector('text=Crear liga'); await sleep(400);
   await A.click('ion-button:has-text("Crear liga")'); await A.fill('input[name=leagueName]', 'Amigos del 29N'); await sleep(200);
   await A.screenshot({ path: `${out}/e2a-crear-liga.png` });
   await A.click('form ion-button[type=submit]');
@@ -95,11 +95,11 @@ async function fillPorra(page, seats, cand, supporters, planB) {
   await A.waitForSelector('text=Las porras se revelan al cierre'); await sleep(300);
 
   step('A: aviso de porra pendiente en la pestaña');
-  await A.waitForSelector('ion-tab-button[tab=porra] [data-porra-pending]');
+  await A.waitForSelector('.wh-nav [data-tab=porra] [data-porra-pending]');
   await A.screenshot({ path: `${out}/e2c-liga-con-tabbar.png` });
 
   step('A: plantilla CIS');
-  await A.click('ion-tab-button[tab=porra]'); await A.waitForSelector('[data-template=cis]'); await sleep(400);
+  await A.click('.wh-nav [data-tab=porra]'); await A.waitForSelector('[data-template=cis]'); await sleep(400);
   await A.screenshot({ path: `${out}/e3a-paso1-vacio.png` });
   step('A: + en PSOE desde vacío; los escaños libres se ven en gris');
   const psoeInput = A.locator('page-my-prediction input[aria-label="Escaños de PSOE"]');
@@ -127,11 +127,11 @@ async function fillPorra(page, seats, cand, supporters, planB) {
   step('porra A guardada; inicio muestra el resumen');
 
   step('A: votante orgulloso (perfil)');
-  await A.click('ion-tab-button[tab=ajustes]'); await A.waitForSelector('button[data-party=psoe]'); await sleep(300);
+  await A.click('.wh-nav [data-tab=ajustes]'); await A.waitForSelector('button[data-party=psoe]'); await sleep(300);
   await A.click('button[data-party=psoe]'); await A.waitForSelector('text=Vota PSOE'); await sleep(600);
   await A.waitForSelector('page-settings [data-contact]');
   await A.screenshot({ path: `${out}/e5b-perfil-votante.png` });
-  await A.click('ion-tab-button[tab=inicio]'); await sleep(300);
+  await A.click('.wh-nav [data-tab=inicio]'); await sleep(300);
 
   step('B: entra por enlace de invitación (login + nombre a mitad)');
   await login(B, 'marta@x.es', 'Marta', `/join/${code}`);

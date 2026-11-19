@@ -177,10 +177,12 @@ ion-badge.wh-tab-badge {
 html, body { height: 100%; height: 100dvh; max-height: 100dvh; }
 ion-app { height: 100%; }
 
-ion-tab-bar.wh-glass-bar {
-  position: absolute; left: 14px; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 10px);
-  max-width: 460px; margin: 0 auto; height: 64px; padding: 6px; contain: none; overflow: visible;
-  --background: transparent; --border: 0; --color: var(--wh-ink-2); --color-selected: var(--wh-ink);
+/* Ionic pone transform en <body>, lo que «atrapa» los position: fixed: lo quitamos para que el menú se fije a la ventana. */
+body { transform: none; }
+
+.wh-nav {
+  position: fixed; z-index: 10; left: 14px; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 10px);
+  max-width: 460px; margin: 0 auto; height: 64px; padding: 6px; display: grid; grid-template-columns: repeat(4, 1fr);
   border-radius: 999px;
   /* Cristal: translúcido, desenfoque suave y brillo en el borde */
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.16) 100%);
@@ -188,12 +190,12 @@ ion-tab-bar.wh-glass-bar {
   border: 1px solid rgba(255, 255, 255, 0.6);
   box-shadow: 0 0 0 0.5px rgba(19, 26, 43, 0.10), 0 12px 28px -14px rgba(19, 26, 43, 0.30),
     inset 0 1px 1px rgba(255, 255, 255, 0.85), inset 0 -1px 1px rgba(19, 26, 43, 0.04);
-  /* Solo se anima transform (lo hace la GPU): nada de cambiar alto/ancho en cada fotograma */
+  /* Solo se anima transform (GPU): se encoge hacia abajo, anclada a su sitio */
   transform-origin: 50% 100%; transform: translateZ(0) scale(1); will-change: transform;
   transition: transform .42s cubic-bezier(.22, 1, .36, 1);
+  -webkit-tap-highlight-color: transparent;
 }
-/* Compacta: se encoge hacia abajo, anclada a su sitio */
-ion-tab-bar.wh-glass-bar.wh-compact { transform: translateZ(0) scale(0.84, 0.8); }
+.wh-nav.wh-compact { transform: translateZ(0) scale(0.84, 0.8); }
 /* Píldora del seleccionado: se desliza entre pestañas */
 .wh-glass-pill {
   position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 4); border-radius: 999px;
@@ -202,32 +204,18 @@ ion-tab-bar.wh-glass-bar.wh-compact { transform: translateZ(0) scale(0.84, 0.8);
   box-shadow: 0 6px 16px -6px rgba(19, 26, 43, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   transition: transform .42s cubic-bezier(.3, 1.25, .5, 1); pointer-events: none;
 }
-ion-tab-bar.wh-glass-bar ion-tab-button {
-  --background: transparent; --background-focused: transparent; --ripple-color: transparent; --padding-top: 0; --padding-bottom: 0;
-  position: relative; z-index: 1; border-radius: 999px; font-weight: 600; letter-spacing: 0.01em; transition: color .25s;
+.wh-nav-btn {
+  position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 0; border-radius: 999px; background: transparent; color: var(--wh-ink-2); font: inherit;
+  font-weight: 600; letter-spacing: 0.01em; cursor: pointer; transition: color .25s;
 }
-ion-tab-bar.wh-glass-bar ion-tab-button.tab-selected { --color-selected: #fff; color: #fff; }
-ion-tab-bar.wh-glass-bar ion-tab-button ion-icon {
-  font-size: 22px; transition: transform .42s cubic-bezier(.22, 1, .36, 1);
-}
-ion-tab-bar.wh-glass-bar ion-tab-button ion-label { font-size: 11px; margin-top: 2px; transition: opacity .2s ease; }
-/* Sin texto: el icono baja al centro (8,5 px) y se compensa el achatado vertical de la barra */
-ion-tab-bar.wh-glass-bar.wh-compact ion-tab-button ion-label { opacity: 0; }
-ion-tab-bar.wh-glass-bar.wh-compact ion-tab-button ion-icon { transform: translateY(8.5px) scale(1.12, 1.2); }
-ion-tab-bar.wh-glass-bar ion-badge.wh-tab-badge { top: 4px; }
-/*
- * Chrome Android solo repinta el cristal (backdrop-filter) durante el scroll si algo de la barra se está
- * animando: con el aviso «!» (que late) iba fino y sin él se quedaba atrás y saltaba. Esta capa hace lo
- * mismo que ese latido, pero sin que se vea.
- */
-.wh-bar-keepalive {
-  position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  animation: wh-keepalive 2.4s ease-in-out infinite;
-}
-@keyframes wh-keepalive {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.01); }
-  50% { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.02); }
-}
+.wh-nav-btn.wh-nav-on { color: #fff; }
+.wh-nav-btn ion-icon { font-size: 22px; transition: transform .42s cubic-bezier(.22, 1, .36, 1); }
+.wh-nav-label { font-size: 11px; line-height: 13px; transition: opacity .2s ease; }
+/* Sin texto: el icono baja al centro y se compensa el achatado de la barra */
+.wh-nav.wh-compact .wh-nav-label { opacity: 0; }
+.wh-nav.wh-compact .wh-nav-btn ion-icon { transform: translateY(7.5px) scale(1.12, 1.2); }
+.wh-nav ion-badge.wh-tab-badge { position: absolute; top: 4px; left: calc(50% + 6px); }
 /* El contenido pasa por debajo del cristal: dejamos hueco al final de cada página y bajo los pies fijos */
 ion-tabs ion-content { --padding-bottom: var(--wh-bar-space); }
 /* Páginas con pie fijo (p. ej. Mi porra): el hueco ya lo deja el pie, no lo duplicamos */
@@ -235,6 +223,5 @@ ion-tabs .ion-page:has(> ion-footer) ion-content { --padding-bottom: 0px; }
 ion-tabs .ion-page:has(> ion-footer) ion-content .wh-page { padding-bottom: 20px; }
 ion-tabs ion-footer { margin-bottom: calc(var(--wh-bar-space) - env(safe-area-inset-bottom) - 12px); }
 @media (prefers-reduced-motion: reduce) {
-  ion-tab-bar.wh-glass-bar, .wh-glass-pill, ion-tab-bar.wh-glass-bar ion-tab-button ion-icon,
-  ion-tab-bar.wh-glass-bar ion-tab-button ion-label { transition: none; }
+  .wh-nav, .wh-glass-pill, .wh-nav-btn ion-icon, .wh-nav-label { transition: none; }
 }
