@@ -93,13 +93,13 @@ import { PlanEditor } from './plan-editor';
             }
 
             <div class="wh-card wh-card-pad flex flex-col gap-2">
-              <wh-hemicycle [seats]="seats()" [parties]="parties()" [editable]="!locked()" [legend]="false"
-                            [centerValue]="total()" centerLabel="de 350" [poolAfter]="lastTouched()" (seatsChange)="setAll($event)" />
+              <wh-hemicycle [seats]="seats()" [parties]="parties()" [legend]="false"
+                            [centerValue]="total()" centerLabel="de 350" />
               <p class="wh-muted m-0 text-center text-[12px] leading-snug">
                 @if (locked()) { }
-                @else if (total() === 0) { Elige una plantilla, o pulsa <b>+</b> en un partido y arrastra su borde sobre los escaños grises. }
-                @else if (diff() > 0) { Arrastra el borde de un partido sobre los escaños grises para dárselos, o entre dos partidos para pasarlos de uno a otro. }
-                @else { Arrastra sobre el hemiciclo para mover la frontera entre dos partidos vecinos. Afina abajo con − y +. }
+                @else if (total() === 0) { Elige una plantilla para empezar, o mete los escaños abajo con − y +. }
+                @else if (diff() > 0) { Los escaños grises están sin asignar. Repártelos abajo con − y +. }
+                @else { Toca un partido para resaltarlo. Ajusta abajo con − y +. }
               </p>
             </div>
 
@@ -240,11 +240,7 @@ export class MyPredictionPage {
     finally { this.loading.set(false); }
   }
 
-  /** Último partido tocado con − / + / teclado: los escaños libres se pintan a su lado para poder arrastrarlos. */
-  lastTouched = signal<string | null>(null);
-
   setSeats(id: string, raw: string) {
-    this.lastTouched.set(id);
     const n = Math.max(0, Math.min(TOTAL_SEATS, Math.floor(Number(raw) || 0)));
     this.seats.update((s) => ({ ...s, [id]: n }));
     this.msg.set('');
@@ -267,7 +263,7 @@ export class MyPredictionPage {
     });
     await a.present();
   }
-  clear() { this.lastTouched.set(null); this.setAll(Object.fromEntries(this.parties().map((p) => [p.id, 0]))); }
+  clear() { this.setAll(Object.fromEntries(this.parties().map((p) => [p.id, 0]))); }
 
   async save() {
     this.saving.set(true);

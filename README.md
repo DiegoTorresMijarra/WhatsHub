@@ -121,7 +121,7 @@ Sin `BREVO_API_KEY` el email se imprime en consola. Para enviarlo de verdad:
 - Plantillas para no partir de cero (`app/src/app/core/templates.ts`):
   - **Resultados 2023**: el Congreso del 23J llevado a los partidos actuales (Sumar 31 → Frente Amplio 25, Podemos 4, Compromís 2; ERC → ERC-Podemos; CC → CC-PC; UPN → Otros).
   - **Estimación CIS**: el % de voto del CIS convertido a escaños con D'Hondt nacional (aproximado; el real es por provincia).
-- El hemiciclo es arrastrable: mueve la frontera entre dos partidos vecinos. Para afinar, botones − / +.
+- El hemiciclo es solo una vista previa (los escaños sin asignar en gris); el reparto se ajusta con − / + o tecleando.
 - La pestaña «Mi porra» muestra un aviso (!) mientras el usuario no la tenga guardada y no haya cerrado.
 
 ## Correo: remitente y contacto

@@ -98,36 +98,17 @@ async function fillPorra(page, seats, cand, supporters, planB) {
   await A.waitForSelector('ion-tab-button[tab=porra] [data-porra-pending]');
   await A.screenshot({ path: `${out}/e2c-liga-con-tabbar.png` });
 
-  step('A: plantilla CIS + arrastre en el hemiciclo');
+  step('A: plantilla CIS');
   await A.click('ion-tab-button[tab=porra]'); await A.waitForSelector('[data-template=cis]'); await sleep(400);
   await A.screenshot({ path: `${out}/e3a-paso1-vacio.png` });
-  step('A: desde vacío, + en PSOE y arrastrar su borde sobre los escaños grises');
+  step('A: + en PSOE desde vacío; los escaños libres se ven en gris');
   const psoeInput = A.locator('page-my-prediction input[aria-label="Escaños de PSOE"]');
   await A.click('page-my-prediction button[aria-label="Añadir escaño a PSOE"]'); await sleep(200);
   if ((await psoeInput.inputValue()) !== '1') throw new Error('El + debería dar 1 escaño a PSOE');
   if ((await A.locator('page-my-prediction wh-hemicycle circle').count()) !== 350) throw new Error('Deben verse los 350 escaños (los libres en gris)');
-  const hb = await A.locator('page-my-prediction wh-hemicycle svg').boundingBox();
-  await A.mouse.move(hb.x + hb.width * 0.08, hb.y + hb.height * 0.92); await A.mouse.down();
-  await A.mouse.move(hb.x + hb.width * 0.5, hb.y + hb.height * 0.05, { steps: 10 }); await sleep(150);
-  await A.screenshot({ path: `${out}/e3a2-arrastre-desde-vacio.png` });
-  await A.mouse.up();
-  const psoeN = +(await psoeInput.inputValue());
-  if (psoeN < 100 || psoeN > 250) throw new Error('Arrastrar sobre los grises debería dar ~175 a PSOE, dio ' + psoeN);
-  await A.screenshot({ path: `${out}/e3a3-tras-arrastre.png` });
   await A.click('[data-template=cis]'); await A.waitForSelector('ion-alert'); await sleep(300);
   await A.click('ion-alert button:has-text("Usar plantilla")');
   await A.waitForSelector('text=Reparto completo'); await sleep(300);
-  const seatsOf = () => A.locator('page-my-prediction input[type=number]').evaluateAll((els) => els.map((e) => +e.value));
-  const before = await seatsOf();
-  const box = await A.locator('page-my-prediction wh-hemicycle svg').boundingBox();
-  // Frontera izquierda→derecha: arrastra desde el centro-arriba hacia la derecha.
-  await A.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.12); await A.mouse.down();
-  await A.mouse.move(box.x + box.width * 0.62, box.y + box.height * 0.2, { steps: 8 }); await sleep(150);
-  await A.screenshot({ path: `${out}/e3b-arrastre.png` });
-  await A.mouse.up();
-  const after = await seatsOf();
-  if (JSON.stringify(before) === JSON.stringify(after)) throw new Error('El arrastre no cambió escaños');
-  if (after.reduce((a, b) => a + b, 0) !== 350) throw new Error('El arrastre no conserva 350');
   await A.screenshot({ path: `${out}/e3c-paso1-plantilla.png` });
 
   step('A: plan B compatible con A → no deja guardar');
