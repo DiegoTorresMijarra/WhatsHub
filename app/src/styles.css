@@ -215,6 +215,19 @@ ion-tab-bar.wh-glass-bar ion-tab-button ion-label { font-size: 11px; margin-top:
 ion-tab-bar.wh-glass-bar.wh-compact ion-tab-button ion-label { opacity: 0; }
 ion-tab-bar.wh-glass-bar.wh-compact ion-tab-button ion-icon { transform: translateY(8.5px) scale(1.12, 1.2); }
 ion-tab-bar.wh-glass-bar ion-badge.wh-tab-badge { top: 4px; }
+/*
+ * Chrome Android solo repinta el cristal (backdrop-filter) durante el scroll si algo de la barra se está
+ * animando: con el aviso «!» (que late) iba fino y sin él se quedaba atrás y saltaba. Esta capa hace lo
+ * mismo que ese latido, pero sin que se vea.
+ */
+.wh-bar-keepalive {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  animation: wh-keepalive 2.4s ease-in-out infinite;
+}
+@keyframes wh-keepalive {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.01); }
+  50% { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.02); }
+}
 /* El contenido pasa por debajo del cristal: dejamos hueco al final de cada página y bajo los pies fijos */
 ion-tabs ion-content { --padding-bottom: var(--wh-bar-space); }
 /* Páginas con pie fijo (p. ej. Mi porra): el hueco ya lo deja el pie, no lo duplicamos */

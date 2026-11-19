@@ -15,6 +15,8 @@ const TABS = ['inicio', 'porra', 'ligas', 'ajustes'] as const;
     <ion-tabs (ionTabsDidChange)="onTab($event.tab)" (ionScroll)="onScroll($event)">
       <ion-tab-bar slot="bottom" class="wh-glass-bar" [class.wh-compact]="compact()" [style.--wh-tab-i]="index()">
         <span class="wh-glass-pill" aria-hidden="true"></span>
+        <!-- Animación continua invisible: obliga a Chrome Android a repintar el cristal durante el scroll -->
+        <span class="wh-bar-keepalive" aria-hidden="true"></span>
         <ion-tab-button tab="inicio"><ion-icon name="home-outline" /><ion-label>Inicio</ion-label></ion-tab-button>
         <ion-tab-button tab="porra">
           <ion-icon name="document-text-outline" /><ion-label>Mi porra</ion-label>
