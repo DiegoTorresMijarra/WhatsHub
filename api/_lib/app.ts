@@ -3,6 +3,7 @@ import { rank, scorePrediction } from '../../shared/scoring';
 import { validatePlan, validatePrediction, validateSeats } from '../../shared/validation';
 import type { Plan, SeatMap } from '../../shared/types';
 import { newCode, newToken, requireAdmin, requireUser, createSession, sessionCookie, sha256, TOKEN_TTL_MS, getUser } from './auth';
+import { verifyCaptcha } from './captcha';
 import { parseCsv } from './csv';
 import { magicLinkEmail } from './emails';
 import { fallbackPage, injectMeta } from './og';
@@ -34,12 +35,26 @@ route('GET', '/version', async (_r, _m, d) => {
 // ───────── Config / sesión ─────────
 route('GET', '/config', async (_r, _m, d) => {
   const closesAt = await getClosesAt(d.db);
-  return json({ closesAt: closesAt.toISOString(), closed: d.now() >= closesAt, now: d.now().toISOString() });
+  return json({
+    closesAt: closesAt.toISOString(), closed: d.now() >= closesAt, now: d.now().toISOString(),
+    // Solo si el captcha está activo de verdad (hay clave secreta en el servidor).
+    captchaSiteKey: d.captcha?.secret && d.captcha.siteKey ? d.captcha.siteKey : null,
+  });
 });
 
+/** Campo trampa del formulario de acceso: invisible para personas; si llega relleno, es un bot. */
+export const HONEYPOT_FIELD = 'website';
+
 route('POST', '/auth/request', async (req, _m, d) => {
-  const email = str((await readJson(req)).email, 'email', 3, 200).toLowerCase();
+  const body = (await readJson(req)) ?? {};
+  // Honeypot: respondemos como si todo fuera bien (el bot no aprende nada) pero no se envía nada.
+  if (typeof body[HONEYPOT_FIELD] === 'string' && body[HONEYPOT_FIELD].trim()) return json({ ok: true });
+  const email = str(body.email, 'email', 3, 200).toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, 'email inválido');
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || null;
+  const captcha = await verifyCaptcha(d.captcha, body.captchaToken, 'login', ip);
+  if (captcha === 'failed') throw new HttpError(400, 'No hemos podido verificar que no eres un robot. Recarga la página e inténtalo de nuevo.');
+  if (captcha === 'unavailable') throw new HttpError(503, 'La verificación anti-bots no responde. Inténtalo en un momento.');
   const recent = await d.db.query(
     'SELECT count(*)::int AS n FROM login_tokens WHERE email = $1 AND created_at > $2',
     [email, new Date(d.now().getTime() - 3600_000).toISOString()],

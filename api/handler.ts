@@ -28,6 +28,12 @@ function build() {
     appUrl,
     secureCookie: appUrl.startsWith('https://'),
     indexHtml: () => indexHtml(appUrl),
+    // reCAPTCHA v3: inactivo hasta que existan RECAPTCHA_SITE_KEY y RECAPTCHA_SECRET_KEY.
+    captcha: {
+      siteKey: process.env.RECAPTCHA_SITE_KEY || null,
+      secret: process.env.RECAPTCHA_SECRET_KEY || null,
+      minScore: process.env.RECAPTCHA_MIN_SCORE ? Number(process.env.RECAPTCHA_MIN_SCORE) : undefined,
+    },
     // Variables de sistema de Vercel (mismo commit con el que se compiló la web de este despliegue).
     version: {
       commit: process.env.VERCEL_GIT_COMMIT_SHA || 'dev',

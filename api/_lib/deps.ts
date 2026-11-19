@@ -1,3 +1,4 @@
+import type { CaptchaConfig } from './captcha';
 import type { Db } from './db';
 
 export interface Deps {
@@ -12,6 +13,8 @@ export interface Deps {
   indexHtml?: () => Promise<string>;
   /** Versión desplegada (commit). Se anuncia en /version y en la cabecera x-app-version de cada respuesta. */
   version?: { commit: string; deploymentId?: string | null; env?: string | null };
+  /** reCAPTCHA v3 opcional (sin claves no se exige). */
+  captcha?: CaptchaConfig;
 }
 
 export interface BrevoOptions {

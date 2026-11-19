@@ -124,6 +124,24 @@ Sin `BREVO_API_KEY` el email se imprime en consola. Para enviarlo de verdad:
 - El hemiciclo es arrastrable: mueve la frontera entre dos partidos vecinos. Para afinar, botones − / +.
 - La pestaña «Mi porra» muestra un aviso (!) mientras el usuario no la tenga guardada y no haya cerrado.
 
+## Anti-bots en el acceso
+
+- **Honeypot**: el formulario de login lleva un campo oculto `website`. Si llega relleno, la API responde `ok` pero no envía correo.
+- **reCAPTCHA v3** (invisible), opcional: se activa solo cuando en Vercel existen **`RECAPTCHA_SITE_KEY`** y **`RECAPTCHA_SECRET_KEY`**
+  (opcional `RECAPTCHA_MIN_SCORE`, por defecto 0,5). Sin claves no se carga ningún script ni se exige nada.
+  La web lee la clave pública de `/api/config`, así que basta con añadir las variables y redesplegar (no hay que tocar código).
+  Al crear las claves en Google, registra el dominio `whats-hub-app.vercel.app` (y `localhost` para probar).
+- Ya existente: máximo 5 solicitudes por email y hora; el código caduca y se bloquea tras 5 fallos.
+
+### Pendiente antes del despliegue final: spam a correos ajenos
+
+Alguien puede escribir el email de otra persona y hacer que le lleguen correos de acceso. Ideas a implementar:
+1. **Enfriamiento por email**: no reenviar a la misma dirección antes de 60 s y bajar el tope a ~3/hora.
+2. **Límite por IP**: máximo N solicitudes por IP y hora, y N emails *distintos* por IP (guardar la IP con hash en `login_tokens`).
+3. **Tope global** de envíos por hora como freno de emergencia (protege la cuota de Brevo).
+4. **Exclusión voluntaria**: enlace «No he sido yo, no volver a enviarme» en el correo → lista de bloqueo por email.
+5. Con reCAPTCHA activo, exigir puntuación más alta cuando el email no existe todavía como usuario.
+
 ## Panel de administración
 Entra con un email de `ADMIN_EMAILS` → **Perfil → Panel de administración** (`/ajustes/admin`):
 

@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { Captcha } from '../core/captcha';
 import { FormsModule } from '@angular/forms';
 import { ApiError } from '../core/api';
 import { Auth } from '../core/auth';
@@ -20,7 +21,11 @@ import { Brand } from '../ui/brand';
 
         <div class="wh-card wh-card-pad">
           @if (step() === 'email') {
-            <form class="flex flex-col gap-4" (ngSubmit)="send()">
+            <form class="relative flex flex-col gap-4" (ngSubmit)="send()">
+              <!-- Campo trampa para bots: invisible y fuera del orden de tabulación -->
+              <div class="wh-hp" aria-hidden="true">
+                <label>No rellenes este campo <input type="text" name="website" tabindex="-1" autocomplete="off" [(ngModel)]="website" /></label>
+              </div>
               <label class="flex flex-col gap-1.5">
                 <span class="text-[13px] font-medium wh-ink2">Email</span>
                 <input class="wh-input-plain" type="email" name="email" autocomplete="email" inputmode="email"
@@ -30,6 +35,12 @@ import { Brand } from '../ui/brand';
                 @if (busy()) { <ion-spinner name="dots" /> } @else { Recibir acceso }
               </ion-button>
               <p class="wh-muted m-0 text-center text-xs">Te enviamos un enlace y un código. Sin contraseñas.</p>
+              @if (captchaOn()) {
+                <p class="wh-muted m-0 text-center text-[11px] leading-snug" data-captcha-notice>
+                  Protegido por reCAPTCHA. Se aplican la <a class="wh-muted" href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacidad</a>
+                  y las <a class="wh-muted" href="https://policies.google.com/terms" target="_blank" rel="noopener">Condiciones</a> de Google.
+                </p>
+              }
             </form>
           } @else {
             <form class="flex flex-col gap-4" (ngSubmit)="verify()">
@@ -53,14 +64,23 @@ import { Brand } from '../ui/brand';
 })
 export class LoginPage {
   private auth = inject(Auth);
+  private captcha = inject(Captcha);
+  captchaOn = signal(false);
+  website = '';
   step = signal<'email' | 'code'>('email');
   busy = signal(false);
   error = signal('');
   email = '';
   code = '';
 
+  ionViewWillEnter() { void this.captcha.prepare().then((on) => this.captchaOn.set(on), () => this.captchaOn.set(true)); }
+
   async send() {
-    await this.run(async () => { await this.auth.requestLink(this.email.trim()); this.step.set('code'); });
+    await this.run(async () => {
+      const captchaToken = await this.captcha.token('login');
+      await this.auth.requestLink(this.email.trim(), { website: this.website, captchaToken });
+      this.step.set('code');
+    });
   }
   async verify() {
     await this.run(() => this.auth.verify({ email: this.email.trim(), code: this.code.trim() }));

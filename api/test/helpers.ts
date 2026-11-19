@@ -1,12 +1,13 @@
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 import { createApp } from '../_lib/app';
+import type { CaptchaConfig } from '../_lib/captcha';
 import type { Db } from '../_lib/db';
 import { seedParties } from '../_lib/seed';
 
 export const CLOSES = new Date('2026-11-29T19:00:00Z');
 
-export async function setup(opts: { now?: Date; admins?: string[] } = {}) {
+export async function setup(opts: { now?: Date; admins?: string[]; captcha?: CaptchaConfig } = {}) {
   const pg = new PGlite();
   await pg.exec(readFileSync('db/schema.sql', 'utf8'));
   const db: Db = {
@@ -18,7 +19,7 @@ export async function setup(opts: { now?: Date; admins?: string[] } = {}) {
   const mails: { to: string; text: string }[] = [];
   const app = createApp({
     db, now: () => state.now, adminEmails: opts.admins ?? ['admin@x.es'],
-    appUrl: 'http://localhost:4200', secureCookie: false,
+    appUrl: 'http://localhost:4200', secureCookie: false, captcha: opts.captcha,
     mailer: async (to, _s, text) => { mails.push({ to, text }); },
   });
   const call = async (method: string, path: string, opts: { body?: unknown; raw?: string; cookie?: string } = {}) => {

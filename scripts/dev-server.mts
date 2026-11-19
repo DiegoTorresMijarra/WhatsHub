@@ -41,6 +41,7 @@ const htmls: Record<string, string> = {};
 const app = createApp({
   db, now: () => now, adminEmails: ADMINS, appUrl: `http://localhost:${PORT}`, secureCookie: false,
   version: { commit, env: 'local' },
+  captcha: { siteKey: process.env.RECAPTCHA_SITE_KEY || null, secret: process.env.RECAPTCHA_SECRET_KEY || null },
   indexHtml: async () => readFileSync(join(ROOT, 'index.html'), 'utf8'),
   mailer: async (to, _s, text, html) => { mails[to] = text; if (html) htmls[to] = html; console.log(`[mail] ${to}\n${text}\n`); },
 });

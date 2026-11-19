@@ -155,3 +155,8 @@ ion-badge.wh-tab-badge {
 }
 @keyframes wh-pulse { 0%, 100% { box-shadow: 0 0 0 2px #fff, 0 0 0 2px rgba(159, 29, 44, .35); } 50% { box-shadow: 0 0 0 2px #fff, 0 0 0 7px rgba(159, 29, 44, 0); } }
 @media (prefers-reduced-motion: reduce) { ion-badge.wh-tab-badge { animation: none; } }
+
+/* Honeypot del login: fuera de la vista sin display:none (algunos bots lo detectan) */
+.wh-hp { position: absolute !important; left: -10000px !important; top: auto; width: 1px; height: 1px; overflow: hidden; }
+/* reCAPTCHA v3: ocultamos el sello flotante y mostramos el aviso de Google en el login */
+.grecaptcha-badge { visibility: hidden !important; }

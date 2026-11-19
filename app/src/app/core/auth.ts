@@ -29,7 +29,10 @@ export class Auth {
     return this.user();
   }
 
-  requestLink(email: string) { return this.api.post('/auth/request', { email }); }
+  /** `website` es el campo trampa (honeypot); `captchaToken`, el de reCAPTCHA si está activo. */
+  requestLink(email: string, extra: { website?: string; captchaToken?: string | null } = {}) {
+    return this.api.post('/auth/request', { email, ...extra });
+  }
 
   async verify(payload: { token: string } | { email: string; code: string }) {
     const r = await this.api.post<{ user: User }>('/auth/verify', payload);

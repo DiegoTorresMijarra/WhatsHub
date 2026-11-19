@@ -25,6 +25,9 @@ async function login(page, email, name, path = '/') {
     await page.click('[data-login]');
   }
   await page.waitForSelector('page-login');
+  const hp = await page.locator('input[name=website]').boundingBox();
+  if (hp && hp.x + hp.width > 0) throw new Error('El honeypot no debe verse');
+  if (await page.locator('script[src*="recaptcha"]').count()) throw new Error('Sin clave no debe cargarse reCAPTCHA');
   await page.fill('input[name=email]', email); await sleep(200);
   await page.click('ion-button[type=submit]');
   await page.waitForSelector('input[name=code]');
