@@ -225,3 +225,42 @@ ion-tabs ion-footer { margin-bottom: calc(var(--wh-bar-space) - env(safe-area-in
 @media (prefers-reduced-motion: reduce) {
   .wh-nav, .wh-glass-pill, .wh-nav-btn ion-icon, .wh-nav-label { transition: none; }
 }
+.wh-nav-brand { display: none; }
+
+/* ───────── Escritorio: cabecera web clásica arriba en vez de la barra flotante ───────── */
+@media (min-width: 900px) {
+  :root { --wh-top: 64px; }
+  .wh-nav {
+    top: 0; left: 0; right: 0; bottom: auto; max-width: none; margin: 0; height: var(--wh-top);
+    padding: 0 max(24px, calc((100vw - 1024px) / 2)); display: flex; align-items: stretch; gap: 4px;
+    border-radius: 0; border: 0; border-bottom: 1px solid var(--wh-line);
+    background: rgba(246, 244, 239, 0.86); backdrop-filter: blur(14px) saturate(160%); -webkit-backdrop-filter: blur(14px) saturate(160%);
+    box-shadow: none; transform: none; will-change: auto; transition: none;
+  }
+  .wh-nav.wh-compact { transform: none; }
+  .wh-glass-pill { display: none; }
+  .wh-nav-brand {
+    display: flex; align-items: center; gap: 10px; margin-right: auto; padding: 0; border: 0; background: none; cursor: pointer;
+    font: inherit; font-family: 'Fraunces Variable', Georgia, serif; font-size: 21px; font-weight: 600; color: var(--wh-ink); letter-spacing: -0.01em;
+  }
+  .wh-nav-btn {
+    flex-direction: row; gap: 8px; padding: 0 16px; border-radius: 0; color: var(--wh-ink-2); transition: color .2s;
+  }
+  .wh-nav-btn:hover { color: var(--wh-ink); }
+  .wh-nav-btn:focus-visible { outline: 2px solid var(--wh-ink); outline-offset: -8px; border-radius: 10px; }
+  /* Sección activa: texto en tinta y subrayado pegado al filete inferior */
+  .wh-nav-btn.wh-nav-on { color: var(--wh-ink); }
+  .wh-nav-btn::after {
+    content: ''; position: absolute; left: 16px; right: 16px; bottom: -1px; height: 2px; border-radius: 2px 2px 0 0;
+    background: var(--wh-ink); transform: scaleX(0); transition: transform .25s ease;
+  }
+  .wh-nav-btn.wh-nav-on::after { transform: scaleX(1); }
+  .wh-nav-btn ion-icon, .wh-nav.wh-compact .wh-nav-btn ion-icon { font-size: 18px; transform: none; }
+  .wh-nav-label, .wh-nav.wh-compact .wh-nav-label { font-size: 14.5px; line-height: 1; opacity: 1; }
+  .wh-nav ion-badge.wh-tab-badge { position: static; margin-left: 2px; }
+
+  /* La app empieza bajo la cabecera y ya no necesita hueco abajo */
+  body.wh-has-nav ion-app { top: var(--wh-top); height: auto; bottom: 0; }
+  ion-tabs ion-content { --padding-bottom: 0px; }
+  ion-tabs ion-footer { margin-bottom: 0; }
+}

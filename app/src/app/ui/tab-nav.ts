@@ -1,8 +1,9 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { IonBadge, IonIcon } from '@ionic/angular';
 import { filter } from 'rxjs';
 import { PredictionStatus } from '../core/prediction-status';
+import { Brand } from './brand';
 
 const TABS = [
   { id: 'inicio', label: 'Inicio', icon: 'home-outline' },
@@ -15,13 +16,18 @@ const TABS = [
  * Menú inferior flotante «cristal». Vive FUERA de <ion-app> y va con position: fixed a la ventana:
  * así Chrome Android lo mueve junto con su barra de direcciones al hacer scroll (dentro de Ionic, con
  * alturas al 100 %, quedaba a media altura o cortado). Al bajar se compacta (solo iconos); al subir vuelve.
+ * En escritorio (≥ 900 px) el CSS lo convierte en una cabecera fija arriba con la marca y las secciones.
  */
 @Component({
   selector: 'wh-tab-nav',
-  imports: [IonIcon, IonBadge],
+  imports: [IonIcon, IonBadge, Brand],
   template: `
     @if (visible()) {
       <nav class="wh-nav" [class.wh-compact]="compact()" [style.--wh-tab-i]="index()" aria-label="Secciones">
+        <!-- Solo en escritorio (≥ 900 px), donde el menú es una cabecera web clásica -->
+        <button type="button" class="wh-nav-brand" (click)="go('inicio')" aria-label="WhatsHub, ir a inicio">
+          <wh-brand [size]="30" /><span>WhatsHub</span>
+        </button>
         <span class="wh-glass-pill" aria-hidden="true"></span>
         @for (t of tabs; track t.id) {
           <button type="button" class="wh-nav-btn" [class.wh-nav-on]="index() === $index" [attr.data-tab]="t.id"
@@ -51,6 +57,8 @@ export class TabNav {
   visible = computed(() => this.index() >= 0);
 
   constructor() {
+    // El CSS de escritorio deja hueco arriba para la cabecera solo cuando se muestra (no en el login).
+    effect(() => document.body.classList.toggle('wh-has-nav', this.visible()));
     const sub = this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe((e) => {
       const prev = this.index();
       this.url.set((e as NavigationEnd).urlAfterRedirects);
